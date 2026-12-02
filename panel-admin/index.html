@@ -346,6 +346,7 @@
       flex: 1;
       padding: 16px 20px;
       overflow-y: auto;
+      overflow-x: hidden;
     }
 
     /* KPI Cards Optimizados */
@@ -398,8 +399,8 @@
       z-index: 10 !important;
       box-shadow: -5px 0 10px -2px rgba(0, 0, 0, 0.55) !important;
       border-left: 1px solid rgba(255, 255, 255, 0.12) !important;
-      width: 110px !important;
-      min-width: 105px !important;
+      width: 126px !important;
+      min-width: 126px !important;
       text-align: center !important;
       white-space: nowrap !important;
     }
@@ -535,6 +536,8 @@
       align-items: center !important;
       justify-content: space-between !important;
       gap: 8px !important;
+      width: auto !important;
+      flex: 0 1 auto;
       cursor: pointer !important;
       text-align: left !important;
       transition: all 0.15s ease !important;
@@ -818,6 +821,11 @@
       display: inline-flex;
       align-items: center;
       gap: 4px;
+      white-space: nowrap;
+      word-break: normal;
+      overflow-wrap: normal;
+      flex-shrink: 0;
+      line-height: 1.25;
     }
 
     .badge-success {
@@ -1142,38 +1150,83 @@
     }
 
 
-    /* TABLAS B2B RESPONSIVAS Y MENÚ DESPLEGABLE "ACCIONES" */
+    /* =====================================================================
+       SISTEMA GLOBAL DE TABLAS RESPONSIVAS, FILTROS Y ACCIONES B2B
+       ===================================================================== */
     .b2b-table {
       table-layout: auto !important;
       width: 100%;
       min-width: 820px;
+      border-collapse: separate;
+      border-spacing: 0;
     }
     .b2b-table th {
-      padding: 10px 10px;
+      padding: 10px 9px;
       font-size: 11px;
       letter-spacing: 0.3px;
-      white-space: nowrap;
-      background: rgba(15, 23, 42, 0.7);
+      white-space: nowrap !important;
+      word-break: normal !important;
+      background: rgba(15, 23, 42, 0.85);
     }
-    .b2b-table td {
-      padding: 10px 10px;
+    .b2b-table td:not([colspan]) {
+      padding: 10px 9px;
       font-size: 12.5px;
       vertical-align: middle;
-      white-space: normal !important;
+      white-space: normal;
       overflow: visible !important;
       text-overflow: clip !important;
-      word-break: break-word;
+      word-break: normal;
+      overflow-wrap: break-word;
     }
     .b2b-table td.cell-nowrap {
       white-space: nowrap !important;
+      word-break: normal !important;
     }
-    .b2b-table td.cell-actions {
-      width: 110px;
-      min-width: 105px;
-      text-align: center;
+    .b2b-table td.cell-actions,
+    .b2b-table th.cell-actions-sticky,
+    .b2b-table td.cell-actions-sticky {
+      width: 126px !important;
+      min-width: 126px !important;
+      text-align: center !important;
       white-space: nowrap !important;
+      word-break: normal !important;
       overflow: visible !important;
+      padding: 10px 8px !important;
     }
+    .b2b-table .btn-link svg {
+      flex-shrink: 0;
+    }
+    .b2b-table .badge {
+      white-space: nowrap;
+      word-break: normal;
+      overflow-wrap: normal;
+      flex-shrink: 0;
+    }
+
+    /* Columna Acciones fija reutilizable para tablas cuyo último td no lleva clase sticky explícita */
+    .b2b-sticky-last th:last-child,
+    .b2b-sticky-last td:last-child:not([colspan]) {
+      position: sticky !important;
+      right: 0 !important;
+      background: #0f172a !important;
+      z-index: 10 !important;
+      box-shadow: -5px 0 10px -2px rgba(0, 0, 0, 0.55) !important;
+      border-left: 1px solid rgba(255, 255, 255, 0.12) !important;
+      white-space: nowrap !important;
+      word-break: normal !important;
+    }
+    .b2b-sticky-last th:last-child {
+      z-index: 20 !important;
+      background: #1e293b !important;
+    }
+    .b2b-table td:has(.dropdown.open) {
+      z-index: 45 !important;
+    }
+    .campaigns-table-container:has(.dropdown.open) {
+      padding-bottom: 135px;
+    }
+
+    /* Botón Acciones y Menú Flotante */
     .action-trigger-btn {
       background: rgba(30, 41, 59, 0.7) !important;
       border: 1px solid rgba(255, 255, 255, 0.18) !important;
@@ -1183,10 +1236,20 @@
       padding: 4px 10px !important;
       border-radius: 6px !important;
       display: inline-flex !important;
+      flex-wrap: nowrap !important;
       align-items: center !important;
+      justify-content: center !important;
       gap: 5px !important;
+      white-space: nowrap !important;
+      flex-shrink: 0 !important;
+      line-height: 1.2 !important;
       cursor: pointer !important;
       transition: all 0.15s ease !important;
+    }
+    .action-trigger-btn svg,
+    .action-trigger-btn span {
+      flex-shrink: 0;
+      white-space: nowrap;
     }
     .action-trigger-btn:hover, .action-trigger-btn.active {
       background: rgba(59, 130, 246, 0.2) !important;
@@ -1197,8 +1260,8 @@
     .floating-action-menu {
       position: fixed;
       z-index: 10000;
-      min-width: 195px;
-      max-width: 260px;
+      min-width: 210px;
+      max-width: 290px;
       background: rgba(15, 23, 42, 0.98);
       border: 1px solid rgba(255, 255, 255, 0.16);
       border-radius: 8px;
@@ -1223,8 +1286,12 @@
       border: none;
       width: 100%;
       text-align: left;
+      white-space: nowrap;
       cursor: pointer;
       transition: all 0.12s ease;
+    }
+    .action-menu-item svg {
+      flex-shrink: 0;
     }
     .action-menu-item:hover {
       background: rgba(59, 130, 246, 0.16);
@@ -1256,6 +1323,559 @@
       height: 1px;
       background: rgba(255, 255, 255, 0.08);
       margin: 4px 0;
+    }
+
+    /* =====================================================================
+       BARRAS DE FILTROS REUTILIZABLES (FINANZAS, MÉTRICAS, LISTADOS)
+       ===================================================================== */
+    .b2b-filters-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+      width: 100%;
+    }
+    .b2b-filters-bar .form-control {
+      height: 38px;
+      font-size: 12.5px;
+      padding: 7px 12px;
+      width: auto;
+      line-height: 1.3;
+    }
+    .b2b-filters-bar select.form-control {
+      padding-right: 24px;
+      text-overflow: ellipsis;
+    }
+    .b2b-filters-bar .filter-distributor {
+      flex: 1 1 225px;
+      min-width: 220px;
+      max-width: 320px;
+    }
+    .b2b-filters-bar .filter-status {
+      flex: 0 0 auto;
+      min-width: 204px;
+    }
+    .b2b-filters-bar .filter-method {
+      flex: 0 0 auto;
+      min-width: 196px;
+    }
+    .b2b-filters-bar .filter-search {
+      flex: 1 1 295px;
+      min-width: 292px;
+      max-width: 460px;
+    }
+
+    /* =====================================================================
+       PERFILES DE COLUMNAS POR TABLA (ANCHO MÍNIMO, NOWRAP Y LEGIBILIDAD)
+       ===================================================================== */
+
+    /* 1. CAMPAÑAS B2B (8 columnas) */
+    .table-campaigns {
+      min-width: 1120px;
+    }
+    .table-campaigns th:nth-child(1),
+    .table-campaigns td:nth-child(1):not([colspan]) {
+      min-width: 185px;
+      max-width: 260px;
+      line-height: 1.35;
+    }
+    .table-campaigns th:nth-child(2),
+    .table-campaigns td:nth-child(2):not([colspan]) {
+      min-width: 104px;
+      white-space: nowrap !important;
+    }
+    .table-campaigns th:nth-child(3),
+    .table-campaigns td:nth-child(3):not([colspan]) {
+      min-width: 160px;
+      max-width: 220px;
+      line-height: 1.35;
+    }
+    .table-campaigns th:nth-child(4),
+    .table-campaigns td:nth-child(4):not([colspan]) {
+      min-width: 116px;
+      white-space: nowrap !important;
+    }
+    .table-campaigns th:nth-child(5),
+    .table-campaigns td:nth-child(5):not([colspan]) {
+      min-width: 145px;
+      white-space: nowrap !important;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.35;
+    }
+    .table-campaigns td:nth-child(5):not([colspan]) b,
+    .table-campaigns td:nth-child(5):not([colspan]) s,
+    .table-campaigns td:nth-child(5):not([colspan]) small {
+      white-space: nowrap !important;
+    }
+    .table-campaigns th:nth-child(6),
+    .table-campaigns td:nth-child(6):not([colspan]) {
+      min-width: 168px;
+      white-space: nowrap !important;
+      line-height: 1.35;
+    }
+    .table-campaigns th:nth-child(7),
+    .table-campaigns td:nth-child(7):not([colspan]) {
+      min-width: 132px;
+      white-space: nowrap !important;
+    }
+    .table-campaigns th:nth-child(8),
+    .table-campaigns td:nth-child(8):not([colspan]) {
+      width: 128px !important;
+      min-width: 128px !important;
+      text-align: right !important;
+    }
+
+    /* 2. MÉTRICAS Y CLICS (8 columnas) */
+    .table-metrics {
+      min-width: 980px;
+    }
+    .table-metrics th:nth-child(1),
+    .table-metrics td:nth-child(1):not([colspan]) {
+      min-width: 190px;
+      max-width: 280px;
+      line-height: 1.35;
+    }
+    .table-metrics th:nth-child(2),
+    .table-metrics td:nth-child(2):not([colspan]) {
+      min-width: 104px;
+      white-space: nowrap !important;
+    }
+    .table-metrics th:nth-child(3),
+    .table-metrics td:nth-child(3):not([colspan]) {
+      min-width: 155px;
+      max-width: 220px;
+      line-height: 1.35;
+    }
+    .table-metrics th:nth-child(4),
+    .table-metrics td:nth-child(4):not([colspan]),
+    .table-metrics th:nth-child(5),
+    .table-metrics td:nth-child(5):not([colspan]),
+    .table-metrics th:nth-child(6),
+    .table-metrics td:nth-child(6):not([colspan]) {
+      min-width: 102px;
+      white-space: nowrap !important;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    .table-metrics th:nth-child(7),
+    .table-metrics td:nth-child(7):not([colspan]) {
+      min-width: 118px;
+      white-space: nowrap !important;
+      text-align: center;
+    }
+    .table-metrics th:nth-child(8),
+    .table-metrics td:nth-child(8):not([colspan]) {
+      width: 96px !important;
+      min-width: 96px !important;
+      text-align: center !important;
+    }
+    .table-metrics td:nth-child(8):not([colspan]) .btn {
+      white-space: nowrap;
+      flex-wrap: nowrap;
+    }
+
+    /* 3. COMERCIOS ACTIVOS (11 columnas) */
+    .table-merchants {
+      min-width: 1150px;
+    }
+    .table-merchants th:nth-child(1),
+    .table-merchants td:nth-child(1):not([colspan]) {
+      min-width: 102px;
+      white-space: nowrap !important;
+    }
+    .table-merchants th:nth-child(2),
+    .table-merchants td:nth-child(2):not([colspan]) {
+      min-width: 155px;
+      max-width: 220px !important;
+      white-space: normal !important;
+      line-height: 1.35;
+    }
+    .table-merchants th:nth-child(3),
+    .table-merchants td:nth-child(3):not([colspan]) {
+      min-width: 78px;
+      white-space: nowrap !important;
+      text-align: center;
+    }
+    .table-merchants th:nth-child(4),
+    .table-merchants td:nth-child(4):not([colspan]) {
+      min-width: 124px;
+      white-space: nowrap !important;
+    }
+    .table-merchants th:nth-child(5),
+    .table-merchants td:nth-child(5):not([colspan]),
+    .table-merchants th:nth-child(6),
+    .table-merchants td:nth-child(6):not([colspan]) {
+      min-width: 112px;
+      max-width: 160px !important;
+      white-space: normal !important;
+      line-height: 1.3;
+    }
+    .table-merchants th:nth-child(7),
+    .table-merchants td:nth-child(7):not([colspan]) {
+      min-width: 124px;
+      white-space: nowrap !important;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+    .table-merchants th:nth-child(8),
+    .table-merchants td:nth-child(8):not([colspan]) {
+      min-width: 82px;
+      white-space: nowrap !important;
+      text-align: center;
+    }
+    .table-merchants th:nth-child(9),
+    .table-merchants td:nth-child(9):not([colspan]) {
+      min-width: 118px;
+      white-space: nowrap !important;
+      font-variant-numeric: tabular-nums;
+    }
+    .table-merchants th:nth-child(10),
+    .table-merchants td:nth-child(10):not([colspan]) {
+      min-width: 88px;
+      white-space: nowrap !important;
+      text-align: center;
+    }
+    .table-merchants th:nth-child(11),
+    .table-merchants td:nth-child(11):not([colspan]) {
+      width: 90px !important;
+      min-width: 90px !important;
+      text-align: center !important;
+    }
+
+    /* 4. DISTRIBUIDORES (8 columnas) */
+    .table-distributors {
+      min-width: 1070px;
+    }
+    .table-distributors th:nth-child(1),
+    .table-distributors td:nth-child(1):not([colspan]) {
+      min-width: 165px !important;
+      max-width: 245px;
+      line-height: 1.35;
+    }
+    .table-distributors th:nth-child(2),
+    .table-distributors td:nth-child(2):not([colspan]) {
+      min-width: 132px !important;
+      line-height: 1.35;
+    }
+    .table-distributors td:nth-child(2):not([colspan]) > span {
+      white-space: nowrap;
+    }
+    .table-distributors th:nth-child(3),
+    .table-distributors td:nth-child(3):not([colspan]) {
+      min-width: 124px !important;
+      white-space: nowrap !important;
+      font-variant-numeric: tabular-nums;
+    }
+    .table-distributors th:nth-child(4),
+    .table-distributors td:nth-child(4):not([colspan]) {
+      min-width: 126px !important;
+      white-space: nowrap !important;
+    }
+    .table-distributors th:nth-child(5),
+    .table-distributors td:nth-child(5):not([colspan]) {
+      min-width: 130px !important;
+      white-space: nowrap !important;
+      text-align: center;
+    }
+    .table-distributors td:nth-child(5):not([colspan]) .btn {
+      display: inline-flex !important;
+      flex-wrap: wrap !important;
+      align-items: center !important;
+      justify-content: center !important;
+      column-gap: 4px !important;
+      row-gap: 2px !important;
+      padding: 5px 10px !important;
+      min-width: 106px;
+      white-space: nowrap !important;
+      word-break: normal !important;
+      line-height: 1.25 !important;
+    }
+    .table-distributors td:nth-child(5):not([colspan]) .btn > span {
+      flex-basis: 100%;
+      text-align: center;
+      font-size: 10.5px !important;
+      font-weight: 700;
+      white-space: nowrap !important;
+    }
+    .table-distributors th:nth-child(6),
+    .table-distributors td:nth-child(6):not([colspan]) {
+      min-width: 116px !important;
+      white-space: nowrap !important;
+      font-variant-numeric: tabular-nums;
+    }
+    .table-distributors th:nth-child(7),
+    .table-distributors td:nth-child(7):not([colspan]) {
+      min-width: 165px !important;
+      max-width: 260px !important;
+      line-height: 1.35;
+    }
+
+    /* 5. ACUERDOS COMERCIALES (7 columnas) */
+    .table-contracts {
+      min-width: 996px;
+    }
+    .table-contracts th:nth-child(1),
+    .table-contracts td:nth-child(1):not([colspan]) {
+      min-width: 156px !important;
+      max-width: 240px !important;
+      line-height: 1.35;
+    }
+    .table-contracts th:nth-child(2),
+    .table-contracts td:nth-child(2):not([colspan]) {
+      min-width: 176px !important;
+      max-width: 290px !important;
+      line-height: 1.35;
+    }
+    .table-contracts th:nth-child(3),
+    .table-contracts td:nth-child(3):not([colspan]) {
+      min-width: 98px !important;
+      white-space: nowrap !important;
+      text-align: center;
+    }
+    .table-contracts th:nth-child(4),
+    .table-contracts td:nth-child(4):not([colspan]) {
+      min-width: 186px !important;
+      white-space: nowrap !important;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+    .table-contracts th:nth-child(5),
+    .table-contracts td:nth-child(5):not([colspan]) {
+      min-width: 128px !important;
+      white-space: nowrap !important;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    .table-contracts th:nth-child(6),
+    .table-contracts td:nth-child(6):not([colspan]) {
+      min-width: 120px !important;
+      white-space: nowrap !important;
+      text-align: center;
+    }
+
+    /* 6. CUOTAS Y COBRANZAS (8 columnas) */
+    .table-invoices {
+      min-width: 1134px;
+    }
+    .table-invoices th:nth-child(1),
+    .table-invoices td:nth-child(1):not([colspan]) {
+      min-width: 162px !important;
+      max-width: 235px !important;
+      line-height: 1.35;
+    }
+    .table-invoices th:nth-child(2),
+    .table-invoices td:nth-child(2):not([colspan]) {
+      min-width: 152px !important;
+      max-width: 230px !important;
+      line-height: 1.35;
+    }
+    .table-invoices th:nth-child(3),
+    .table-invoices td:nth-child(3):not([colspan]) {
+      min-width: 118px !important;
+      white-space: nowrap !important;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+    .table-invoices th:nth-child(4),
+    .table-invoices td:nth-child(4):not([colspan]) {
+      min-width: 126px !important;
+      white-space: nowrap !important;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    .table-invoices th:nth-child(5),
+    .table-invoices td:nth-child(5):not([colspan]),
+    .table-invoices th:nth-child(6),
+    .table-invoices td:nth-child(6):not([colspan]) {
+      min-width: 120px !important;
+      white-space: nowrap !important;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    .table-invoices th:nth-child(7),
+    .table-invoices td:nth-child(7):not([colspan]) {
+      min-width: 176px !important;
+      max-width: 215px;
+      text-align: center;
+      white-space: normal !important;
+    }
+    /* Estados simples en 1 línea; estados compuestos (Vencida con pago parcial) en hasta 2 líneas ordenadas sin cortar palabras ni importes */
+    .table-invoices td:nth-child(7):not([colspan]) .badge {
+      white-space: normal;
+      word-break: normal;
+      overflow-wrap: normal;
+      flex-wrap: wrap;
+      justify-content: center;
+      text-align: center;
+      line-height: 1.3;
+      padding: 5px 10px;
+      border-radius: 12px;
+    }
+
+    /* 7. HISTORIAL DE PAGOS (9 columnas) */
+    .table-payments {
+      min-width: 1242px;
+    }
+    .table-payments th:nth-child(1),
+    .table-payments td:nth-child(1):not([colspan]) {
+      min-width: 96px !important;
+      width: 96px;
+      white-space: nowrap !important;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+    .table-payments th:nth-child(2),
+    .table-payments td:nth-child(2):not([colspan]) {
+      min-width: 150px !important;
+      max-width: 240px !important;
+      line-height: 1.35;
+    }
+    .table-payments th:nth-child(3),
+    .table-payments td:nth-child(3):not([colspan]) {
+      min-width: 128px !important;
+      max-width: 210px !important;
+      line-height: 1.35;
+    }
+    .table-payments th:nth-child(4),
+    .table-payments td:nth-child(4):not([colspan]) {
+      min-width: 124px !important;
+      padding-left: 10px;
+      padding-right: 10px;
+      white-space: nowrap !important;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    .table-payments td:nth-child(4):not([colspan]) s {
+      white-space: nowrap !important;
+    }
+    .table-payments th:nth-child(5),
+    .table-payments td:nth-child(5):not([colspan]) {
+      min-width: 112px !important;
+      width: 112px;
+      white-space: nowrap !important;
+      text-align: center;
+    }
+    .table-payments th:nth-child(6),
+    .table-payments td:nth-child(6):not([colspan]) {
+      min-width: 168px !important;
+      white-space: nowrap !important;
+      text-align: center;
+    }
+    .table-payments th:nth-child(7),
+    .table-payments td:nth-child(7):not([colspan]) {
+      min-width: 146px !important;
+      line-height: 1.35;
+    }
+    .table-payments th:nth-child(8),
+    .table-payments td:nth-child(8):not([colspan]) {
+      min-width: 192px !important;
+      line-height: 1.35;
+    }
+
+    /* 8. MODAL RENDIMIENTO DE DISTRIBUIDOR (8 columnas) */
+    .table-perf {
+      min-width: 880px;
+    }
+    .table-perf th,
+    .table-perf td:not([colspan]) {
+      padding: 9px 7px;
+    }
+    .table-perf th:nth-child(1),
+    .table-perf td:nth-child(1):not([colspan]) {
+      min-width: 210px;
+      max-width: 245px;
+    }
+    .table-perf td:nth-child(1):not([colspan]) > div {
+      max-width: 235px;
+    }
+    .table-perf td:nth-child(1):not([colspan]) > div > div {
+      min-width: 0;
+    }
+    .table-perf th:nth-child(2),
+    .table-perf td:nth-child(2):not([colspan]) {
+      min-width: 108px;
+      white-space: nowrap !important;
+      text-align: center;
+    }
+    .table-perf th:nth-child(3),
+    .table-perf td:nth-child(3):not([colspan]),
+    .table-perf th:nth-child(4),
+    .table-perf td:nth-child(4):not([colspan]),
+    .table-perf th:nth-child(5),
+    .table-perf td:nth-child(5):not([colspan]) {
+      min-width: 82px;
+      white-space: nowrap !important;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    .table-perf th:nth-child(6),
+    .table-perf td:nth-child(6):not([colspan]) {
+      min-width: 88px;
+      white-space: nowrap !important;
+      text-align: center;
+    }
+    .table-perf th:nth-child(7),
+    .table-perf td:nth-child(7):not([colspan]) {
+      min-width: 112px;
+    }
+    .table-perf th:nth-child(8),
+    .table-perf td:nth-child(8):not([colspan]) {
+      width: 114px !important;
+      min-width: 114px !important;
+      text-align: right !important;
+    }
+    .table-perf td:nth-child(8):not([colspan]) .btn {
+      white-space: nowrap;
+    }
+
+    /* 9. TABLAS COMPACTAS EN MODALES DE DETALLE (ACUERDO Y CUOTA) */
+    .table-modal-compact {
+      min-width: 520px;
+    }
+    .table-modal-compact th,
+    .table-modal-compact td:not([colspan]) {
+      padding: 8px 8px;
+      font-size: 12px;
+    }
+    .table-modal-contract-invoices td:nth-child(2):not([colspan]),
+    .table-modal-contract-invoices td:nth-child(3):not([colspan]),
+    .table-modal-contract-invoices td:nth-child(4):not([colspan]),
+    .table-modal-contract-invoices td:nth-child(5):not([colspan]),
+    .table-modal-contract-invoices td:nth-child(6):not([colspan]),
+    .table-modal-invoice-payments td:nth-child(1):not([colspan]),
+    .table-modal-invoice-payments td:nth-child(2):not([colspan]),
+    .table-modal-invoice-payments td:nth-child(3):not([colspan]) {
+      white-space: nowrap !important;
+      font-variant-numeric: tabular-nums;
+    }
+    .table-modal-invoice-payments td:nth-child(2):not([colspan]) s {
+      white-space: nowrap !important;
+    }
+
+    /* 10. FICHA / PERFIL DEL DISTRIBUIDOR: PROTECCIÓN DE IMPORTES, BADGES Y BOTONES */
+    #distributor-profile-modal strong,
+    #distributor-profile-modal s,
+    #distributor-profile-modal .btn {
+      white-space: nowrap;
+    }
+    #distributor-profile-modal h3,
+    #distributor-profile-modal #profile-contracts-container strong[title],
+    #distributor-profile-modal #profile-invoices-container strong[title],
+    #distributor-profile-modal #profile-campaigns-container strong {
+      white-space: normal;
+      word-break: normal;
+      overflow-wrap: break-word;
+    }
+
+    /* Aprovechamiento de espacio en resoluciones medianas (1024px - 1280px) sin reducir fuentes */
+    @media (max-width: 1320px) {
+      .content-area {
+        padding: 14px 16px;
+      }
+      .card {
+        padding: 18px;
+      }
     }
 
   </style>
@@ -1509,8 +2129,8 @@
             </div>
           </div>
 
-          <div class="table-container">
-            <table>
+          <div class="table-container campaigns-table-container">
+            <table class="b2b-table b2b-sticky-last table-campaigns">
               <thead>
                 <tr>
                   <th>Oferta / Producto</th>
@@ -1541,7 +2161,7 @@
                 <i data-lucide="search" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); width: 14px; height: 14px; color: #64748b; pointer-events: none;"></i>
                 <input type="text" id="metrics-search-input" class="form-control" style="box-sizing: border-box; width: 100%; height: 36px; padding: 0 12px 0 32px; font-size: 12.5px; border-radius: 8px;" placeholder="Buscar campaña..." oninput="applyMetricsFilters()">
               </div>
-              <select id="metrics-period-select" class="form-control" style="box-sizing: border-box; width: 145px; height: 36px; font-size: 12px; padding: 0 10px; border-radius: 8px;" onchange="applyMetricsFilters()">
+              <select id="metrics-period-select" class="form-control" style="box-sizing: border-box; width: auto; min-width: 165px; height: 36px; font-size: 12px; padding: 0 24px 0 10px; border-radius: 8px;" onchange="applyMetricsFilters()">
                 <option value="all">Todo el Historial</option>
                 <option value="today">Hoy</option>
                 <option value="7d">Últimos 7 días</option>
@@ -1549,7 +2169,7 @@
                 <option value="month">Este Mes</option>
               </select>
 
-              <select id="metrics-sort-select" class="form-control" style="box-sizing: border-box; width: 155px; height: 36px; font-size: 12px; padding: 0 10px; border-radius: 8px;" onchange="applyMetricsFilters()">
+              <select id="metrics-sort-select" class="form-control" style="box-sizing: border-box; width: auto; min-width: 188px; height: 36px; font-size: 12px; padding: 0 24px 0 10px; border-radius: 8px;" onchange="applyMetricsFilters()">
                 <option value="impressions">Más Impresiones</option>
                 <option value="whatsapp">Más Clics WhatsApp</option>
                 <option value="opens">Más Aperturas</option>
@@ -1575,7 +2195,7 @@
           </div>
 
           <div class="table-container">
-            <table>
+            <table class="b2b-table b2b-sticky-last table-metrics">
               <thead>
                 <tr>
                   <th>Campaña</th>
@@ -1663,20 +2283,20 @@
           </div>
 
           <div class="table-container">
-            <table class="merchants-table">
+            <table class="merchants-table b2b-table b2b-sticky-last table-merchants">
               <thead>
                 <tr>
-                  <th style="width: 95px;">ID Terminal</th>
-                  <th style="width: 135px;">Comercio</th>
-                  <th style="width: 60px; text-align: center;">Plan</th>
-                  <th style="width: 105px;">Teléfono</th>
-                  <th style="width: 110px;">Provincia</th>
-                  <th style="width: 110px;">Ciudad</th>
-                  <th style="width: 110px; text-align: center;">Activación</th>
-                  <th style="width: 75px; text-align: center;">Versión</th>
-                  <th style="width: 105px;">Conexión</th>
-                  <th style="width: 65px; text-align: center;">Estado</th>
-                  <th style="width: 75px; text-align: center;">Acciones</th>
+                  <th>ID Terminal</th>
+                  <th>Comercio</th>
+                  <th style="text-align: center;">Plan</th>
+                  <th>Teléfono</th>
+                  <th>Provincia</th>
+                  <th>Ciudad</th>
+                  <th style="text-align: center;">Activación</th>
+                  <th style="text-align: center;">Versión</th>
+                  <th>Conexión</th>
+                  <th style="text-align: center;">Estado</th>
+                  <th style="text-align: center;">Acciones</th>
                 </tr>
               </thead>
               <tbody id="merchants-table-body">
@@ -1797,16 +2417,16 @@
           </div>
 
         <div class="table-container">
-            <table class="merchants-table b2b-table">
+            <table class="merchants-table b2b-table table-distributors">
               <thead>
                 <tr>
-                  <th style="min-width: 140px;">Nombre</th>
-                  <th style="min-width: 120px;">Ubicación</th>
-                  <th style="min-width: 110px;">WhatsApp</th>
-                  <th style="min-width: 100px;">Categoría</th>
-                  <th style="text-align: center; min-width: 115px;">Campañas B2B</th>
-                  <th style="min-width: 105px;">Compra Mínima</th>
-                  <th style="min-width: 130px;">Condiciones</th>
+                  <th>Nombre</th>
+                  <th>Ubicación</th>
+                  <th>WhatsApp</th>
+                  <th>Categoría</th>
+                  <th style="text-align: center;">Campañas B2B</th>
+                  <th>Compra Mínima</th>
+                  <th>Condiciones</th>
                   <th class="cell-actions-sticky">Acciones</th>
                 </tr>
               </thead>
@@ -1906,29 +2526,27 @@
             </div>
 
             <!-- Filtros de Acuerdos -->
-            <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px;">
-              <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex: 1;">
-                <select id="finance-contract-filter-distributor" class="form-control" style="width: 240px; height: 38px; font-size: 12.5px;" onchange="renderContractsTable()">
-                  <option value="all">🏢 Todos los mayoristas</option>
-                </select>
+            <div class="b2b-filters-bar">
+              <select id="finance-contract-filter-distributor" class="form-control filter-distributor" onchange="renderContractsTable()">
+                <option value="all">🏢 Todos los mayoristas</option>
+              </select>
 
-                <select id="finance-contract-filter-status" class="form-control" style="width: 180px; height: 38px; font-size: 12.5px;" onchange="renderContractsTable()">
-                  <option value="all">📋 Todos los estados</option>
-                  <option value="active">🟢 Activos / Vigentes</option>
-                  <option value="paused">⏸️ Pausados</option>
-                  <option value="finished">🏁 Finalizados</option>
-                  <option value="cancelled">🚫 Cancelados</option>
-                </select>
-              </div>
+              <select id="finance-contract-filter-status" class="form-control filter-status" onchange="renderContractsTable()">
+                <option value="all">📋 Todos los estados</option>
+                <option value="active">🟢 Activos / Vigentes</option>
+                <option value="paused">⏸️ Pausados</option>
+                <option value="finished">🏁 Finalizados</option>
+                <option value="cancelled">🚫 Cancelados</option>
+              </select>
             </div>
 
             <!-- Tabla de Acuerdos -->
             <div class="table-container">
-              <table class="merchants-table b2b-table">
+              <table class="merchants-table b2b-table table-contracts">
                 <thead>
                   <tr>
-                    <th style="min-width: 150px;">Mayorista</th>
-                    <th style="min-width: 180px;">Título / Acuerdo</th>
+                    <th>Mayorista</th>
+                    <th>Título / Acuerdo</th>
                     <th style="text-align: center;">Periodicidad</th>
                     <th style="text-align: center;">Vigencia (Inicio — Fin)</th>
                     <th style="text-align: right;">Importe Pactado</th>
@@ -1962,30 +2580,28 @@
             </div>
 
             <!-- Filtros de Cuotas -->
-            <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px;">
-              <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex: 1;">
-                <select id="finance-filter-distributor" class="form-control" style="width: 240px; height: 38px; font-size: 12.5px;" onchange="renderFinanceTable()">
-                  <option value="all">🏢 Todos los mayoristas</option>
-                </select>
+            <div class="b2b-filters-bar">
+              <select id="finance-filter-distributor" class="form-control filter-distributor" onchange="renderFinanceTable()">
+                <option value="all">🏢 Todos los mayoristas</option>
+              </select>
 
-                <select id="finance-filter-status" class="form-control" style="width: 180px; height: 38px; font-size: 12.5px;" onchange="renderFinanceTable()">
-                  <option value="all">📋 Todos los estados</option>
-                  <option value="pending">⏳ Pendientes</option>
-                  <option value="partial">🟡 Parciales</option>
-                  <option value="paid">🟢 Pagadas</option>
-                  <option value="overdue">🔴 Vencidas</option>
-                  <option value="cancelled">🚫 Canceladas</option>
-                </select>
-              </div>
+              <select id="finance-filter-status" class="form-control filter-status" onchange="renderFinanceTable()">
+                <option value="all">📋 Todos los estados</option>
+                <option value="pending">⏳ Pendientes</option>
+                <option value="partial">🟡 Parciales</option>
+                <option value="paid">🟢 Pagadas</option>
+                <option value="overdue">🔴 Vencidas</option>
+                <option value="cancelled">🚫 Canceladas</option>
+              </select>
             </div>
 
             <!-- Tabla de Cuotas -->
             <div class="table-container">
-              <table class="merchants-table b2b-table">
+              <table class="merchants-table b2b-table table-invoices">
                 <thead>
                   <tr>
-                    <th style="min-width: 150px;">Mayorista</th>
-                    <th style="min-width: 150px;">Período / Concepto</th>
+                    <th>Mayorista</th>
+                    <th>Período / Concepto</th>
                     <th style="text-align: center;">Vencimiento</th>
                     <th style="text-align: right;">Importe Original</th>
                     <th style="text-align: right;">Cobrado</th>
@@ -2015,41 +2631,46 @@
             </div>
 
             <!-- Filtros de Pagos -->
-            <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px;">
-              <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex: 1;">
-                <select id="finance-payment-filter-distributor" class="form-control" style="width: 240px; height: 38px; font-size: 12.5px;" onchange="renderPaymentsTable()">
-                  <option value="all">🏢 Todos los mayoristas</option>
-                </select>
+            <div class="b2b-filters-bar">
+              <select id="finance-payment-filter-distributor" class="form-control filter-distributor" onchange="renderPaymentsTable()">
+                <option value="all">🏢 Todos los mayoristas</option>
+              </select>
 
-                <select id="finance-payment-filter-method" class="form-control" style="width: 180px; height: 38px; font-size: 12.5px;" onchange="renderPaymentsTable()">
-                  <option value="all">💳 Todos los medios</option>
-                  <option value="transferencia">Transferencia</option>
-                  <option value="efectivo">Efectivo</option>
-                  <option value="cheque">Cheque</option>
-                  <option value="otro">Otro</option>
-                </select>
+              <select id="finance-payment-filter-status" class="form-control filter-status" onchange="renderPaymentsTable()">
+                <option value="all">📋 Todos los estados</option>
+                <option value="active">🟢 Solo vigentes</option>
+                <option value="voided">🚫 Solo anulados</option>
+              </select>
 
-                <input type="text" id="finance-payment-search" class="form-control" placeholder="🔍 Buscar por referencia o nota..." style="width: 250px; height: 38px; font-size: 12.5px;" oninput="renderPaymentsTable()">
-              </div>
+              <select id="finance-payment-filter-method" class="form-control filter-method" onchange="renderPaymentsTable()">
+                <option value="all">💳 Todos los medios</option>
+                <option value="transferencia">Transferencia</option>
+                <option value="efectivo">Efectivo</option>
+                <option value="cheque">Cheque</option>
+                <option value="otro">Otro</option>
+              </select>
+
+              <input type="text" id="finance-payment-search" class="form-control filter-search" placeholder="🔍 Buscar comprobante, ref, nota o motivo..." oninput="renderPaymentsTable()">
             </div>
 
             <!-- Tabla de Pagos -->
             <div class="table-container">
-              <table class="merchants-table b2b-table">
+              <table class="merchants-table b2b-table table-payments">
                 <thead>
                   <tr>
-                    <th style="text-align: center; width: 95px;">Fecha</th>
-                    <th style="min-width: 150px;">Mayorista</th>
+                    <th style="text-align: center;">Fecha</th>
+                    <th>Mayorista</th>
                     <th>Cuota / Período</th>
-                    <th style="text-align: right;">Importe Cobrado</th>
+                    <th style="text-align: right;">Importe</th>
+                    <th style="text-align: center;">Estado</th>
                     <th style="text-align: center;">Medio de Pago</th>
-                    <th>N° Comprobante / Ref</th>
-                    <th>Observaciones</th>
+                    <th>Comprobante / Ref</th>
+                    <th>Observaciones / Anulación</th>
                     <th class="cell-actions-sticky">Acciones</th>
                   </tr>
                 </thead>
                 <tbody id="finance-payments-table-body">
-                  <tr><td colspan="8" style="text-align: center; padding: 32px; color: var(--text-muted);">Cargando cobros...</td></tr>
+                  <tr><td colspan="9" style="text-align: center; padding: 32px; color: var(--text-muted);">Cargando cobros...</td></tr>
                 </tbody>
               </table>
             </div>
@@ -2433,7 +3054,7 @@
         <div class="no-print" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
           <div style="display: flex; align-items: center; gap: 6px;">
             <label style="font-size: 11.5px; color: #94a3b8;">Cambiar Mayorista:</label>
-            <select id="perf-modal-switcher" class="form-control" style="width: 200px; height: 34px; font-size: 12px; padding: 4px 8px; border-radius: 8px;" onchange="switchDistributorPerformance(this.value)">
+            <select id="perf-modal-switcher" class="form-control" style="width: auto; min-width: 210px; height: 34px; font-size: 12px; padding: 4px 24px 4px 10px; border-radius: 8px;" onchange="switchDistributorPerformance(this.value)">
               <!-- Llenado dinámicamente -->
             </select>
           </div>
@@ -2494,7 +3115,7 @@
 
           <div style="display: flex; align-items: center; gap: 8px;">
             <label style="font-size: 12px; color: #94a3b8; font-weight: 600;">Ordenar por:</label>
-            <select id="perf-sort-select" class="form-control" style="width: 180px; height: 34px; font-size: 12px; padding: 4px 8px; border-radius: 8px;" onchange="renderDistributorPerformanceTable()">
+            <select id="perf-sort-select" class="form-control" style="width: auto; min-width: 196px; height: 34px; font-size: 12px; padding: 4px 24px 4px 10px; border-radius: 8px;" onchange="renderDistributorPerformanceTable()">
               <option value="ctr">Mayor CTR (Efectividad)</option>
               <option value="whatsapp">Más Clics a WhatsApp</option>
               <option value="impressions">Más Impresiones</option>
@@ -2506,17 +3127,17 @@
 
         <!-- Tabla comparativa de campañas -->
         <div class="table-container" style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--border); border-radius: 12px;">
-          <table>
+          <table class="b2b-table b2b-sticky-last table-perf">
             <thead>
               <tr>
-                <th style="width: 280px;">Campaña / Oferta B2B</th>
-                <th style="text-align: center; width: 90px;">Estado</th>
-                <th style="text-align: right; width: 95px;">Impresiones</th>
-                <th style="text-align: right; width: 95px;">Vistas Det.</th>
-                <th style="text-align: right; width: 105px;">Clics WhatsApp</th>
-                <th style="text-align: center; width: 100px;">CTR Conversión</th>
-                <th style="width: 140px;">Rendimiento Relativo</th>
-                <th class="no-print" style="text-align: right; width: 120px;">Acciones</th>
+                <th>Campaña / Oferta B2B</th>
+                <th style="text-align: center;">Estado</th>
+                <th style="text-align: right;">Impresiones</th>
+                <th style="text-align: right;">Vistas Det.</th>
+                <th style="text-align: right;">Clics WhatsApp</th>
+                <th style="text-align: center;">CTR Conversión</th>
+                <th>Rendimiento Relativo</th>
+                <th class="no-print" style="text-align: right;">Acciones</th>
               </tr>
             </thead>
             <tbody id="perf-table-body">
@@ -6940,11 +7561,10 @@
       if (typeof lucide !== 'undefined') lucide.createIcons();
     }
 
-    // D. Actualizar tarjetas de resumen financiero global
+    // D. Actualizar tarjetas de resumen financiero global (fecha calendario local Argentina)
     function updateFinanceSummary() {
-      const now = new Date();
-      const currentMonth = now.toISOString().slice(0, 7); // 'YYYY-MM'
-      const todayStr = now.toISOString().slice(0, 10); // 'YYYY-MM-DD'
+      const todayStr = (typeof getLocalTodayString === 'function') ? getLocalTodayString() : new Date().toISOString().slice(0, 10);
+      const currentMonth = todayStr.slice(0, 7); // 'YYYY-MM'
 
       let billedThisMonth = 0;
       let collectedThisMonth = 0;
@@ -6977,8 +7597,9 @@
         }
       });
 
-      // 2. Pagos: Cobrado Efectivo en el mes en curso
+      // 2. Pagos: Cobrado Efectivo en el mes en curso (EXCLUYE pagos anulados)
       paymentsList.forEach(p => {
+        if ((p.status || 'active') === 'voided') return;
         const distId = p.distributor_id || (invoicesList.find(i => i.id === p.invoice_id)?.distributor_id);
         if (isQADistributor(distId)) return;
 
@@ -7002,7 +7623,7 @@
       // Actualizar contadores en los badges de las subsecciones
       const nonQAContracts = contractsList.filter(c => !isQADistributor(c.distributor_id)).length;
       const nonQAInvoices = invoicesList.filter(i => !isQADistributor(i.distributor_id)).length;
-      const nonQAPayments = paymentsList.filter(p => !isQADistributor(p.distributor_id)).length;
+      const nonQAPayments = paymentsList.filter(p => (p.status || 'active') !== 'voided' && !isQADistributor(p.distributor_id)).length;
 
       const badgeContracts = document.getElementById('badge-count-contracts');
       const badgeInvoices = document.getElementById('badge-count-invoices');
@@ -7082,6 +7703,32 @@
       if (currentActionMenuTrigger) {
         currentActionMenuTrigger.classList.remove('active');
         currentActionMenuTrigger = null;
+      }
+    }
+
+    // Sanitización estricta anti-XSS para todos los textos ingresados por administradores
+    function escapeHtml(val) {
+      if (val === null || val === undefined) return '';
+      return String(val)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatAuditTimestampAr(isoStr) {
+      if (!isoStr) return '-';
+      const d = new Date(isoStr);
+      if (isNaN(d.getTime())) return escapeHtml(String(isoStr).slice(0, 19));
+      try {
+        return d.toLocaleString('es-AR', {
+          timeZone: 'America/Argentina/Buenos_Aires',
+          year: 'numeric', month: '2-digit', day: '2-digit',
+          hour: '2-digit', minute: '2-digit', second: '2-digit'
+        }) + ' ART';
+      } catch (e) {
+        return escapeHtml(String(isoStr).replace('T', ' ').slice(0, 19));
       }
     }
 
@@ -7165,6 +7812,40 @@
             <div class="action-menu-item disabled" style="font-size: 11px; cursor: default;">
               <i data-lucide="lock" style="width: 13px; height: 13px;"></i>
               <span>Acuerdo cancelado</span>
+            </div>
+          `;
+        }
+      } else if (type === 'payment') {
+        const p = paymentsList.find(x => x.id === id);
+        if (!p) return;
+        const isVoided = (p.status || 'active') === 'voided';
+        const safePayId = String(p.id).replace(/[^a-zA-Z0-9_-]/g, '');
+
+        menuHtml += `
+          <button class="action-menu-item" onclick="closeActionMenu(); viewPaymentDetail('${safePayId}')">
+            <i data-lucide="eye" style="width: 14px; height: 14px; color: #94a3b8;"></i>
+            <span>${isVoided ? 'Ver detalle y auditoría' : 'Ver detalle'}</span>
+          </button>
+        `;
+
+        if (!isVoided) {
+          menuHtml += `
+            <button class="action-menu-item" onclick="closeActionMenu(); openEditPaymentAdminModal('${safePayId}')">
+              <i data-lucide="edit-2" style="width: 14px; height: 14px; color: #38bdf8;"></i>
+              <span>Editar datos administrativos</span>
+            </button>
+            <div class="action-menu-divider"></div>
+            <button class="action-menu-item danger" onclick="closeActionMenu(); openVoidPaymentModal('${safePayId}')">
+              <i data-lucide="ban" style="width: 14px; height: 14px;"></i>
+              <span>Anular pago</span>
+            </button>
+          `;
+        } else {
+          menuHtml += `
+            <div class="action-menu-divider"></div>
+            <div class="action-menu-item disabled" style="font-size: 11px; cursor: default;">
+              <i data-lucide="lock" style="width: 13px; height: 13px;"></i>
+              <span>Pago anulado (inmutable)</span>
             </div>
           `;
         }
@@ -7481,41 +8162,55 @@
       if (!tbody) return;
 
       const filterDist = document.getElementById('finance-payment-filter-distributor')?.value || 'all';
+      const filterStatus = document.getElementById('finance-payment-filter-status')?.value || 'all';
       const filterMethod = document.getElementById('finance-payment-filter-method')?.value || 'all';
       const searchTxt = (document.getElementById('finance-payment-search')?.value || '').toLowerCase().trim();
 
       let filtered = paymentsList.filter(p => {
+        const pStatus = (p.status || 'active');
         const distId = p.distributor_id || (invoicesList.find(i => i.id === p.invoice_id)?.distributor_id);
         if (filterDist !== 'all' && distId !== filterDist) return false;
+        if (filterStatus !== 'all' && pStatus !== filterStatus) return false;
         if (filterMethod !== 'all' && p.payment_method !== filterMethod) return false;
 
         if (searchTxt) {
+          const receipt = (p.receipt_number || '').toLowerCase();
           const ref = (p.reference_code || '').toLowerCase();
           const notes = (p.notes || '').toLowerCase();
-          if (!ref.includes(searchTxt) && !notes.includes(searchTxt)) return false;
+          const voidReason = (p.void_reason || '').toLowerCase();
+          if (!receipt.includes(searchTxt) && !ref.includes(searchTxt) && !notes.includes(searchTxt) && !voidReason.includes(searchTxt)) {
+            return false;
+          }
         }
         return true;
       });
 
-      if (counter) counter.innerText = filtered.length + ' cobros';
+      const activeCnt = filtered.filter(p => (p.status || 'active') !== 'voided').length;
+      const voidedCnt = filtered.filter(p => (p.status || 'active') === 'voided').length;
+      if (counter) {
+        counter.innerText = voidedCnt > 0
+          ? `${activeCnt} vigentes · ${voidedCnt} anulados`
+          : `${activeCnt} cobros`;
+      }
 
       if (filtered.length === 0) {
-        const emptyMsg = paymentsList.length === 0 
-          ? 'No hay cobros acreditados registrados.' 
+        const emptyMsg = paymentsList.length === 0
+          ? 'No hay cobros acreditados registrados.'
           : 'No se encontraron pagos con los filtros seleccionados.';
-        tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; padding: 32px; color: var(--text-muted);">${emptyMsg}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="9" style="text-align: center; padding: 32px; color: var(--text-muted);">${emptyMsg}</td></tr>`;
         return;
       }
 
       tbody.innerHTML = '';
       filtered.forEach(p => {
+        const isVoided = (p.status || 'active') === 'voided';
         const inv = invoicesList.find(i => i.id === p.invoice_id);
         const distId = p.distributor_id || (inv ? inv.distributor_id : null);
         const dist = distributorsList.find(d => d.id === distId) || { name: 'Mayorista' };
 
         const amt = Number(p.amount || 0);
-        const pDate = p.payment_date ? String(p.payment_date).slice(0, 10) : '-';
-        const periodLabel = inv ? inv.period_label : 'Cuota';
+        const pDate = escapeHtml(p.payment_date ? String(p.payment_date).slice(0, 10) : '-');
+        const safePeriod = escapeHtml(inv ? inv.period_label : 'Cuota');
 
         const methodLabels = {
           'transferencia': 'Transferencia Bancaria',
@@ -7523,14 +8218,34 @@
           'cheque': 'Cheque',
           'otro': 'Otro'
         };
-        const methodText = methodLabels[p.payment_method] || p.payment_method || 'Pago';
+        const safeMethod = escapeHtml(methodLabels[p.payment_method] || p.payment_method || 'Pago');
 
+        const safePayId = String(p.id || '').replace(/[^a-zA-Z0-9_-]/g, '');
         const safeDistId = String(distId || '').replace(/[^a-zA-Z0-9_-]/g, '');
-        const safeDistName = String(dist.name || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-        const safeRef = String(p.reference_code || '—').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-        const safeNotes = String(p.notes || '—').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const safeDistName = escapeHtml(dist.name || 'Mayorista');
+
+        const receiptPart = p.receipt_number ? `Comp: ${escapeHtml(p.receipt_number)}` : '';
+        const refPart = p.reference_code ? `Ref: ${escapeHtml(p.reference_code)}` : '';
+        const combinedRef = [receiptPart, refPart].filter(Boolean).join(' · ') || '—';
+
+        const safeNotes = escapeHtml(p.notes || '—');
+        const voidInfoHtml = isVoided
+          ? `<div style="margin-top: 4px; padding: 4px 7px; border-radius: 5px; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.28); color: #fca5a5; font-size: 11px; line-height: 1.35;">
+               <strong>Anulado:</strong> ${escapeHtml(p.void_reason || 'Sin motivo')}<br>
+               <span style="color: #94a3b8; font-size: 10.5px;">${formatAuditTimestampAr(p.voided_at)} · ${escapeHtml(p.voided_by_email || p.voided_by || 'Admin')}</span>
+             </div>`
+          : '';
+
+        const statusBadge = isVoided
+          ? '<span class="badge" style="background: rgba(239, 68, 68, 0.16); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.35);">🚫 Anulado</span>'
+          : '<span class="badge" style="background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3);">🟢 Vigente</span>';
+
+        const amountHtml = isVoided
+          ? `<s style="color: #94a3b8;">$${amt.toLocaleString('es-AR', { minimumFractionDigits: 2 })}</s>`
+          : `$${amt.toLocaleString('es-AR', { minimumFractionDigits: 2 })}`;
 
         const tr = document.createElement('tr');
+        if (isVoided) tr.style.opacity = '0.78';
         tr.innerHTML = `
           <td style="text-align: center; font-size: 12px; color: #94a3b8; font-weight: 600; white-space: nowrap;">${pDate}</td>
           <td style="min-width: 150px; max-width: 200px; line-height: 1.35;">
@@ -7539,17 +8254,22 @@
               <i data-lucide="file-text" style="width: 13px; height: 13px; opacity: 0.85;"></i>
             </button>
           </td>
-          <td style="min-width: 140px; max-width: 200px; line-height: 1.35;">${periodLabel}</td>
-          <td style="text-align: right; font-weight: 800; color: #10b981; white-space: nowrap;">$${amt.toLocaleString('es-AR', { minimumFractionDigits: 2 })}</td>
+          <td style="min-width: 130px; max-width: 190px; line-height: 1.35;">${safePeriod}</td>
+          <td style="text-align: right; font-weight: 800; color: ${isVoided ? '#94a3b8' : '#10b981'}; white-space: nowrap;">${amountHtml}</td>
+          <td style="text-align: center; white-space: nowrap;">${statusBadge}</td>
           <td style="text-align: center; font-size: 12px; white-space: nowrap;">
-            <span class="badge" style="background: rgba(56, 189, 248, 0.12); color: #38bdf8;">${methodText}</span>
+            <span class="badge" style="background: rgba(56, 189, 248, 0.12); color: #38bdf8;">${safeMethod}</span>
           </td>
-          <td style="font-size: 12px; color: #cbd5e1; min-width: 140px; line-height: 1.35;" title="${safeRef}">${safeRef}</td>
-          <td style="font-size: 11.5px; color: #94a3b8; min-width: 140px; line-height: 1.35;" title="${safeNotes}">${safeNotes}</td>
+          <td style="font-size: 12px; color: #cbd5e1; min-width: 140px; line-height: 1.35;">${combinedRef}</td>
+          <td style="font-size: 11.5px; color: #94a3b8; min-width: 160px; line-height: 1.35;">
+            <div>${safeNotes}</div>
+            ${voidInfoHtml}
+          </td>
           <td class="cell-actions-sticky">
-            <button class="action-trigger-btn" onclick="viewPaymentDetail('${p.id}')" title="Ver comprobante y detalle de cobro">
-              <i data-lucide="eye" style="width: 13px; height: 13px;"></i>
-              <span>Detalle</span>
+            <button class="action-trigger-btn" onclick="openActionMenu(event, 'payment', '${safePayId}')" title="Acciones de cobranza">
+              <i data-lucide="more-horizontal" style="width: 13px; height: 13px;"></i>
+              <span>Acciones</span>
+              <span style="font-size: 8px; opacity: 0.75;">▼</span>
             </button>
           </td>
         `;
@@ -7589,7 +8309,9 @@
       const amtInput = document.getElementById('pay-amount');
       amtInput.value = bal.toFixed(2);
       amtInput.max = bal.toFixed(2);
-      document.getElementById('pay-date').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('pay-date').value = (typeof getLocalTodayString === 'function') ? getLocalTodayString() : new Date().toISOString().slice(0, 10);
+      const rcptEl = document.getElementById('pay-receipt-number');
+      if (rcptEl) rcptEl.value = '';
       document.getElementById('pay-reference').value = '';
       document.getElementById('pay-notes').value = '';
       document.getElementById('pay-amount-error').style.display = 'none';
@@ -7647,6 +8369,7 @@
       const amount = parseFloat(document.getElementById('pay-amount').value);
       const paymentMethod = document.getElementById('pay-method').value;
       const paymentDate = document.getElementById('pay-date').value;
+      const receiptNumber = (document.getElementById('pay-receipt-number')?.value || '').trim();
       const referenceCode = document.getElementById('pay-reference').value.trim();
       const notes = document.getElementById('pay-notes').value.trim();
       const idempotencyKey = document.getElementById('pay-idempotency-key').value;
@@ -7677,6 +8400,7 @@
         amount: amount,
         payment_method: paymentMethod,
         payment_date: paymentDate,
+        receipt_number: receiptNumber || null,
         reference_code: referenceCode || null,
         notes: notes || null,
         idempotency_key: idempotencyKey
@@ -8590,19 +9314,23 @@
         pContainer.innerHTML = '<div style="font-size: 12px; color: var(--text-muted); text-align: center; padding: 14px;">No se registran cobros acreditados para este mayorista.</div>';
       } else {
         pContainer.innerHTML = myPayments.map(p => {
+          const isVoided = (p.status || 'active') === 'voided';
           const inv = invoicesList.find(i => i.id === p.invoice_id);
-          const pDate = p.payment_date ? String(p.payment_date).slice(0, 10) : '-';
+          const pDate = escapeHtml(p.payment_date ? String(p.payment_date).slice(0, 10) : '-');
           const amt = Number(p.amount || 0);
+          const safePayId = String(p.id || '').replace(/[^a-zA-Z0-9_-]/g, '');
           return `
-            <div style="padding: 10px 14px; background: rgba(30, 41, 59, 0.55); border-radius: 6px; border: 1px solid var(--border); font-size: 12.5px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+            <div style="padding: 10px 14px; background: rgba(30, 41, 59, 0.55); border-radius: 6px; border: 1px solid ${isVoided ? 'rgba(239,68,68,0.35)' : 'var(--border)'}; opacity: ${isVoided ? '0.8' : '1'}; font-size: 12.5px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
               <div>
-                <strong style="color: #10b981; font-size: 13.5px;">+ $${amt.toLocaleString('es-AR', { minimumFractionDigits: 2 })}</strong>
-                <span style="font-size: 11px; color: #94a3b8; margin-left: 8px;">Acreditado el ${pDate}</span>
+                <strong style="color: ${isVoided ? '#94a3b8' : '#10b981'}; font-size: 13.5px;">${isVoided ? '<s>$' + amt.toLocaleString('es-AR', { minimumFractionDigits: 2 }) + '</s>' : '+ $' + amt.toLocaleString('es-AR', { minimumFractionDigits: 2 })}</strong>
+                ${isVoided ? '<span class="badge" style="background: rgba(239,68,68,0.16); color: #f87171; font-size: 10px; margin-left: 6px;">🚫 Anulado</span>' : '<span class="badge" style="background: rgba(16,185,129,0.15); color: #34d399; font-size: 10px; margin-left: 6px;">🟢 Vigente</span>'}
+                <span style="font-size: 11px; color: #94a3b8; margin-left: 8px;">Fecha: ${pDate}</span>
                 <div style="font-size: 11.5px; color: #cbd5e1; margin-top: 2px;">
-                  Medio: ${p.payment_method} ${p.reference_code ? (' • Ref: ' + p.reference_code) : ''} ${inv ? (' • Cuota: ' + inv.period_label) : ''}
+                  Medio: ${escapeHtml(p.payment_method)} ${p.receipt_number ? (' • Comp: ' + escapeHtml(p.receipt_number)) : ''} ${p.reference_code ? (' • Ref: ' + escapeHtml(p.reference_code)) : ''} ${inv ? (' • Cuota: ' + escapeHtml(inv.period_label)) : ''}
                 </div>
+                ${isVoided ? `<div style="font-size: 11px; color: #fca5a5; margin-top: 2px;">Motivo: ${escapeHtml(p.void_reason || '-')} (${formatAuditTimestampAr(p.voided_at)})</div>` : ''}
               </div>
-              <button class="btn btn-sm btn-outline" onclick="viewPaymentDetail('${p.id}')" style="font-size: 11px; padding: 2px 8px;">
+              <button class="btn btn-sm btn-outline" onclick="viewPaymentDetail('${safePayId}')" style="font-size: 11px; padding: 2px 8px;">
                 👁️ Detalle
               </button>
             </div>
@@ -8743,15 +9471,24 @@
       if (invPayments.length === 0) {
         tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 18px; color: var(--text-muted);">No se registran cobros acreditados para esta cuota aún.</td></tr>';
       } else {
-        tbody.innerHTML = invPayments.map(p => `
-          <tr>
-            <td style="text-align: center;">${p.payment_date || '-'}</td>
-            <td style="text-align: right; font-weight: 700; color: #10b981;">+ $${Number(p.amount).toLocaleString('es-AR', { minimumFractionDigits: 2 })}</td>
-            <td style="text-align: center;">${p.payment_method}</td>
-            <td>${p.reference_code || '—'}</td>
-            <td style="font-size: 11.5px; color: #94a3b8;">${p.notes || '—'}</td>
-          </tr>
-        `).join('');
+        tbody.innerHTML = invPayments.map(p => {
+          const isVoided = (p.status || 'active') === 'voided';
+          const amtFmt = Number(p.amount || 0).toLocaleString('es-AR', { minimumFractionDigits: 2 });
+          return `
+            <tr style="${isVoided ? 'opacity: 0.72;' : ''}">
+              <td style="text-align: center;">${escapeHtml(p.payment_date || '-')}</td>
+              <td style="text-align: right; font-weight: 700; color: ${isVoided ? '#94a3b8' : '#10b981'};">
+                ${isVoided ? `<s>$${amtFmt}</s> <span style="font-size:10px; color:#f87171;">(Anulado)</span>` : `+ $${amtFmt}`}
+              </td>
+              <td style="text-align: center;">${escapeHtml(p.payment_method)}</td>
+              <td>${escapeHtml([p.receipt_number, p.reference_code].filter(Boolean).join(' · ') || '—')}</td>
+              <td style="font-size: 11.5px; color: #94a3b8;">
+                ${escapeHtml(p.notes || '—')}
+                ${isVoided ? `<div style="color:#fca5a5; font-size:10.5px;">Anulado: ${escapeHtml(p.void_reason || '-')}</div>` : ''}
+              </td>
+            </tr>
+          `;
+        }).join('');
       }
 
       document.getElementById('invoice-detail-modal').classList.remove('hidden');
@@ -8762,10 +9499,14 @@
       document.getElementById('invoice-detail-modal').classList.add('hidden');
     }
 
-    function viewPaymentDetail(paymentId) {
+    let paymentVoidInFlight = false;
+    let paymentEditInFlight = false;
+
+    async function viewPaymentDetail(paymentId) {
       const p = paymentsList.find(x => x.id === paymentId);
       if (!p) return;
 
+      const isVoided = (p.status || 'active') === 'voided';
       const inv = invoicesList.find(i => i.id === p.invoice_id);
       const distId = p.distributor_id || (inv ? inv.distributor_id : null);
       const dist = distributorsList.find(d => d.id === distId) || { name: 'Mayorista' };
@@ -8775,24 +9516,360 @@
       const grid = document.getElementById('payment-detail-grid');
       const amt = Number(p.amount || 0);
 
+      const voidBlockHtml = isVoided ? `
+        <div class="detail-item" style="grid-column: 1 / -1; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.35); border-radius: 8px; padding: 10px 12px;">
+          <div class="label" style="color: #fca5a5;">🚫 Registro de Anulación</div>
+          <div class="value" style="font-size: 12.5px; font-weight: normal; color: #fecaca; margin-top: 4px;">
+            <div><strong>Motivo:</strong> ${escapeHtml(p.void_reason || 'No especificado')}</div>
+            <div style="margin-top: 3px; font-size: 11.5px; color: #cbd5e1;">
+              <strong>Fecha/Hora:</strong> ${formatAuditTimestampAr(p.voided_at)} · <strong>Responsable:</strong> ${escapeHtml(p.voided_by_email || p.voided_by || 'Admin')}
+            </div>
+          </div>
+        </div>
+      ` : '';
+
       grid.innerHTML = `
-        <div class="detail-item"><div class="label">ID de Cobranza</div><div class="value" style="font-size: 11px; font-family: monospace;">${p.id}</div></div>
-        <div class="detail-item"><div class="label">Importe Acreditado</div><div class="value" style="color: #10b981; font-size: 16px;">$${amt.toLocaleString('es-AR', { minimumFractionDigits: 2 })}</div></div>
-        <div class="detail-item"><div class="label">Fecha Contable de Cobro</div><div class="value">${p.payment_date || '-'}</div></div>
-        <div class="detail-item"><div class="label">Medio de Pago</div><div class="value">${p.payment_method}</div></div>
-        <div class="detail-item"><div class="label">Cuota Imputada</div><div class="value">${inv ? inv.period_label : 'Cuota ID: ' + p.invoice_id.slice(0, 8)}</div></div>
-        <div class="detail-item"><div class="label">N° Comprobante / Referencia</div><div class="value">${p.reference_code || '—'}</div></div>
-        <div class="detail-item" style="grid-column: 1 / -1;"><div class="label">Clave de Idempotencia Estricta</div><div class="value" style="font-size: 11px; font-family: monospace; color: #94a3b8;">${p.idempotency_key || '—'}</div></div>
-        <div class="detail-item" style="grid-column: 1 / -1;"><div class="label">Observaciones de Cobranza</div><div class="value" style="font-size: 12.5px; font-weight: normal;">${p.notes || 'Sin observaciones registradas.'}</div></div>
-        <div class="detail-item" style="grid-column: 1 / -1;"><div class="label">Fecha de Registro en Servidor (UTC)</div><div class="value" style="font-size: 11.5px; color: #94a3b8;">${p.created_at ? p.created_at.replace('T', ' ').slice(0, 19) : '-'}</div></div>
+        <div class="detail-item"><div class="label">ID de Cobranza</div><div class="value" style="font-size: 11px; font-family: monospace;">${escapeHtml(p.id)}</div></div>
+        <div class="detail-item"><div class="label">Estado del Pago</div><div class="value">${isVoided ? '<span class="badge" style="background: rgba(239,68,68,0.16); color: #f87171;">🚫 ANULADO</span>' : '<span class="badge" style="background: rgba(16,185,129,0.15); color: #34d399;">🟢 VIGENTE</span>'}</div></div>
+        <div class="detail-item"><div class="label">${isVoided ? 'Importe Original (Anulado)' : 'Importe Acreditado'}</div><div class="value" style="color: ${isVoided ? '#94a3b8' : '#10b981'}; font-size: 16px;">${isVoided ? '<s>$' + amt.toLocaleString('es-AR', { minimumFractionDigits: 2 }) + '</s>' : '$' + amt.toLocaleString('es-AR', { minimumFractionDigits: 2 })}</div></div>
+        <div class="detail-item"><div class="label">Fecha Contable de Cobro</div><div class="value">${escapeHtml(p.payment_date || '-')}</div></div>
+        <div class="detail-item"><div class="label">Medio de Pago</div><div class="value">${escapeHtml(p.payment_method)}</div></div>
+        <div class="detail-item"><div class="label">Cuota Imputada</div><div class="value">${escapeHtml(inv ? inv.period_label : 'Cuota ID: ' + String(p.invoice_id || '').slice(0, 8))}</div></div>
+        <div class="detail-item"><div class="label">N° Comprobante</div><div class="value">${escapeHtml(p.receipt_number || '—')}</div></div>
+        <div class="detail-item"><div class="label">Referencia de Transferencia</div><div class="value">${escapeHtml(p.reference_code || '—')}</div></div>
+        <div class="detail-item" style="grid-column: 1 / -1;"><div class="label">Clave de Idempotencia Estricta</div><div class="value" style="font-size: 11px; font-family: monospace; color: #94a3b8;">${escapeHtml(p.idempotency_key || '—')}</div></div>
+        <div class="detail-item" style="grid-column: 1 / -1;"><div class="label">Observaciones de Cobranza</div><div class="value" style="font-size: 12.5px; font-weight: normal; white-space: pre-wrap;">${escapeHtml(p.notes || 'Sin observaciones registradas.')}</div></div>
+        <div class="detail-item" style="grid-column: 1 / -1;"><div class="label">Fecha de Registro en Servidor</div><div class="value" style="font-size: 11.5px; color: #94a3b8;">${formatAuditTimestampAr(p.created_at)}</div></div>
+        ${voidBlockHtml}
       `;
+
+      const auditBox = document.getElementById('payment-detail-audit-list');
+      if (auditBox) {
+        auditBox.innerHTML = '<div style="font-size: 12px; color: #94a3b8; padding: 10px;">Consultando historial de auditoría...</div>';
+      }
 
       document.getElementById('payment-detail-modal').classList.remove('hidden');
       if (typeof lucide !== 'undefined') lucide.createIcons();
+
+      // Cargar historial de auditoría inmutable (solo lectura)
+      if (auditBox) {
+        try {
+          const token = await getValidAdminToken();
+          const { baseUrl, supabaseKey } = getSupabaseConfig();
+          let auditRows = Array.isArray(p._auditLog) ? p._auditLog : [];
+          if (token && baseUrl && supabaseKey && auditRows.length === 0) {
+            const res = await fetch(`${baseUrl}/rest/v1/distributor_payment_audit_log?payment_id=eq.${encodeURIComponent(p.id)}&order=created_at.desc`, {
+              headers: { 'apikey': supabaseKey, 'Authorization': 'Bearer ' + token }
+            });
+            if (res.ok) auditRows = await res.json();
+          }
+          renderPaymentAuditList(auditBox, auditRows);
+        } catch (err) {
+          auditBox.innerHTML = '<div style="font-size: 11.5px; color: #94a3b8; padding: 8px;">No se pudo cargar la auditoría remota en este momento.</div>';
+        }
+      }
+    }
+
+    function renderPaymentAuditList(container, rows) {
+      if (!container) return;
+      if (!Array.isArray(rows) || rows.length === 0) {
+        container.innerHTML = '<div style="font-size: 11.5px; color: #94a3b8; padding: 8px;">Sin modificaciones ni anulaciones registradas para este pago.</div>';
+        return;
+      }
+      container.innerHTML = rows.map(r => {
+        const isVoid = r.action === 'void';
+        const title = isVoid ? '🚫 Anulación de pago' : '✏️ Corrección de datos administrativos';
+        const oldTxt = escapeHtml(JSON.stringify(r.old_values || {}));
+        const newTxt = escapeHtml(JSON.stringify(r.new_values || {}));
+        return `
+          <div style="padding: 9px 11px; background: rgba(15, 23, 42, 0.7); border: 1px solid ${isVoid ? 'rgba(239,68,68,0.3)' : 'rgba(56,189,248,0.25)'}; border-radius: 8px; font-size: 11.5px;">
+            <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+              <strong style="color:${isVoid ? '#fca5a5' : '#7dd3fc'};">${title}</strong>
+              <span style="color:#94a3b8; font-size:10.5px;">${formatAuditTimestampAr(r.created_at)} · ${escapeHtml(r.actor_email || r.actor_user_id || 'Admin')}</span>
+            </div>
+            <div style="color:#e2e8f0; margin-top:4px;"><strong>Motivo:</strong> ${escapeHtml(r.reason || '-')}</div>
+            <div style="color:#94a3b8; font-size:10.5px; margin-top:4px; font-family:monospace; word-break:break-all;">
+              <div>Anterior: ${oldTxt}</div>
+              <div>Nuevo: ${newTxt}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
     }
 
     function closePaymentDetailModal() {
       document.getElementById('payment-detail-modal').classList.add('hidden');
+    }
+
+    // Cálculo de vista previa del saldo resultante al anular un pago
+    function computeVoidPreviewForPayment(paymentId) {
+      const p = paymentsList.find(x => x.id === paymentId);
+      if (!p) return null;
+      const inv = invoicesList.find(i => i.id === p.invoice_id);
+      if (!inv) return null;
+      const orig = Number(inv.amount_original || 0);
+      const currentPaid = Number(inv.amount_paid || 0);
+      const payAmt = Number(p.amount || 0);
+      const nextPaid = Math.max(0, Number((currentPaid - payAmt).toFixed(2)));
+      const currentBal = Math.max(0, Number((orig - currentPaid).toFixed(2)));
+      const nextBal = Math.max(0, Number((orig - nextPaid).toFixed(2)));
+      const todayAr = (typeof getLocalTodayString === 'function') ? getLocalTodayString() : new Date().toISOString().slice(0, 10);
+      const due = inv.due_date ? String(inv.due_date).slice(0, 10) : '';
+      let nextStatus = 'pending';
+      if (nextPaid >= orig) nextStatus = 'paid';
+      else if (due && due < todayAr) nextStatus = 'overdue';
+      else if (nextPaid > 0) nextStatus = 'partial';
+      return { p, inv, orig, currentPaid, nextPaid, currentBal, nextBal, nextStatus };
+    }
+
+    function openVoidPaymentModal(paymentId) {
+      if (paymentVoidInFlight) {
+        alert('Hay una anulación de pago en curso. Espere su finalización.');
+        return;
+      }
+      const prev = computeVoidPreviewForPayment(paymentId);
+      if (!prev) return;
+      if ((prev.p.status || 'active') === 'voided') {
+        alert('Este pago ya fue anulado previamente.');
+        return;
+      }
+
+      const dist = distributorsList.find(d => d.id === (prev.p.distributor_id || prev.inv.distributor_id)) || { name: 'Mayorista' };
+      const stLabels = { pending: 'Pendiente', partial: 'Parcial', paid: 'Pagada', overdue: 'Vencida', cancelled: 'Cancelada' };
+
+      document.getElementById('void-pay-id').value = prev.p.id;
+      document.getElementById('void-pay-reason').value = '';
+      document.getElementById('void-pay-confirm-check').checked = false;
+      document.getElementById('void-pay-error').style.display = 'none';
+
+      document.getElementById('void-pay-summary').innerHTML = `
+        <div><strong>Mayorista:</strong> ${escapeHtml(dist.name)}</div>
+        <div><strong>Cuota:</strong> ${escapeHtml(prev.inv.period_label || '-')} (Vence: ${escapeHtml(prev.inv.due_date || '-')})</div>
+        <div><strong>Pago a anular:</strong> <span style="color:#f87171; font-weight:800;">$${Number(prev.p.amount).toLocaleString('es-AR', { minimumFractionDigits: 2 })}</span> (${escapeHtml(prev.p.payment_date || '-')})</div>
+        <div style="margin-top:8px; padding-top:8px; border-top:1px dashed rgba(255,255,255,0.12); display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <div>
+            <div style="font-size:10.5px; color:#94a3b8;">Cobrado actual → resultante</div>
+            <strong>$${prev.currentPaid.toLocaleString('es-AR', { minimumFractionDigits: 2 })} → $${prev.nextPaid.toLocaleString('es-AR', { minimumFractionDigits: 2 })}</strong>
+          </div>
+          <div>
+            <div style="font-size:10.5px; color:#94a3b8;">Saldo pendiente actual → resultante</div>
+            <strong style="color:#fbbf24;">$${prev.currentBal.toLocaleString('es-AR', { minimumFractionDigits: 2 })} → $${prev.nextBal.toLocaleString('es-AR', { minimumFractionDigits: 2 })}</strong>
+          </div>
+          <div style="grid-column:1 / -1;">
+            <div style="font-size:10.5px; color:#94a3b8;">Estado de cuota resultante estimado</div>
+            <strong>${escapeHtml(stLabels[prev.inv.status] || prev.inv.status)} → ${escapeHtml(stLabels[prev.nextStatus] || prev.nextStatus)}</strong>
+          </div>
+        </div>
+      `;
+
+      const btn = document.getElementById('btn-submit-void-payment');
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = '<i data-lucide="ban"></i> Confirmar Anulación';
+      }
+
+      document.getElementById('void-payment-modal').classList.remove('hidden');
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
+    function closeVoidPaymentModal() {
+      if (paymentVoidInFlight) {
+        alert('Anulación en curso. Espere por favor.');
+        return;
+      }
+      document.getElementById('void-payment-modal').classList.add('hidden');
+    }
+
+    async function handleConfirmVoidPayment(e) {
+      e.preventDefault();
+      if (paymentVoidInFlight) return;
+
+      const paymentId = document.getElementById('void-pay-id').value;
+      const reason = (document.getElementById('void-pay-reason').value || '').trim();
+      const confirmedCheck = document.getElementById('void-pay-confirm-check').checked;
+      const errEl = document.getElementById('void-pay-error');
+
+      if (reason.length < 5 || reason.length > 500) {
+        errEl.innerText = 'Debe ingresar un motivo obligatorio de entre 5 y 500 caracteres.';
+        errEl.style.display = 'block';
+        return;
+      }
+      if (!confirmedCheck) {
+        errEl.innerText = 'Debe marcar la casilla de confirmación explícita antes de anular el pago.';
+        errEl.style.display = 'block';
+        return;
+      }
+      errEl.style.display = 'none';
+
+      const btn = document.getElementById('btn-submit-void-payment');
+      paymentVoidInFlight = true;
+      if (btn) {
+        btn.disabled = true;
+        btn.innerText = '⏳ Anulando pago...';
+      }
+
+      try {
+        const token = await getValidAdminToken();
+        if (!token) {
+          alert('Debe iniciar sesión como administrador activo para anular pagos.');
+          return;
+        }
+        const { baseUrl, supabaseKey } = getSupabaseConfig();
+        const res = await fetch(baseUrl + '/rest/v1/rpc/rpc_void_distributor_payment', {
+          method: 'POST',
+          headers: {
+            'apikey': supabaseKey,
+            'Authorization': 'Bearer ' + token,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ p_payment_id: paymentId, p_reason: reason })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data && data.success) {
+          alert('✅ Pago anulado correctamente. El saldo y estado de la cuota fueron recalculados.');
+          paymentVoidInFlight = false;
+          closeVoidPaymentModal();
+          await loadFinanceData();
+          if (activeProfileDistributorId) openDistributorProfileModal(activeProfileDistributorId);
+        } else if (res.ok && data && data.code === 'ALREADY_VOIDED') {
+          alert('ℹ️ Este pago ya había sido anulado previamente. No se aplicaron cambios duplicados.');
+          paymentVoidInFlight = false;
+          closeVoidPaymentModal();
+          await loadFinanceData();
+        } else {
+          errEl.innerText = data.message || data.error || ('Error HTTP ' + res.status);
+          errEl.style.display = 'block';
+        }
+      } catch (err) {
+        errEl.innerText = 'Error de conexión: ' + err.message;
+        errEl.style.display = 'block';
+      } finally {
+        paymentVoidInFlight = false;
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = '<i data-lucide="ban"></i> Confirmar Anulación';
+        }
+      }
+    }
+
+    function openEditPaymentAdminModal(paymentId) {
+      if (paymentEditInFlight) {
+        alert('Hay una edición de pago en curso. Espere su finalización.');
+        return;
+      }
+      const p = paymentsList.find(x => x.id === paymentId);
+      if (!p) return;
+      if ((p.status || 'active') === 'voided') {
+        alert('No se pueden editar datos administrativos de un pago anulado.');
+        return;
+      }
+      const inv = invoicesList.find(i => i.id === p.invoice_id);
+      const dist = distributorsList.find(d => d.id === (p.distributor_id || (inv ? inv.distributor_id : null))) || { name: 'Mayorista' };
+
+      document.getElementById('edit-pay-id').value = p.id;
+      document.getElementById('edit-pay-locked-summary').innerHTML = `
+        <div><strong>Importe (inmutable):</strong> <span style="color:#10b981;">$${Number(p.amount || 0).toLocaleString('es-AR', { minimumFractionDigits: 2 })}</span></div>
+        <div><strong>Distribuidor (inmutable):</strong> ${escapeHtml(dist.name)}</div>
+        <div><strong>Cuota (inmutable):</strong> ${escapeHtml(inv ? inv.period_label : p.invoice_id)}</div>
+        <div><strong>Fecha contable original (inmutable):</strong> ${escapeHtml(p.payment_date || '-')}</div>
+        <div style="margin-top:6px; font-size:11px; color:#fcd34d;">ℹ️ Para corregir un importe incorrecto, anule este pago y registre uno nuevo.</div>
+      `;
+
+      document.getElementById('edit-pay-method').value = p.payment_method || 'transferencia';
+      document.getElementById('edit-pay-receipt').value = p.receipt_number || '';
+      document.getElementById('edit-pay-reference').value = p.reference_code || '';
+      document.getElementById('edit-pay-notes').value = p.notes || '';
+      document.getElementById('edit-pay-reason').value = '';
+      document.getElementById('edit-pay-error').style.display = 'none';
+
+      const btn = document.getElementById('btn-submit-edit-payment-admin');
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = '<i data-lucide="check"></i> Guardar Corrección';
+      }
+
+      document.getElementById('edit-payment-admin-modal').classList.remove('hidden');
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
+    function closeEditPaymentAdminModal() {
+      if (paymentEditInFlight) {
+        alert('Guardado en curso. Espere por favor.');
+        return;
+      }
+      document.getElementById('edit-payment-admin-modal').classList.add('hidden');
+    }
+
+    async function handleSavePaymentAdminMetadata(e) {
+      e.preventDefault();
+      if (paymentEditInFlight) return;
+
+      const paymentId = document.getElementById('edit-pay-id').value;
+      const method = document.getElementById('edit-pay-method').value;
+      const receipt = (document.getElementById('edit-pay-receipt').value || '').trim();
+      const reference = (document.getElementById('edit-pay-reference').value || '').trim();
+      const notes = (document.getElementById('edit-pay-notes').value || '').trim();
+      const reason = (document.getElementById('edit-pay-reason').value || '').trim();
+      const errEl = document.getElementById('edit-pay-error');
+
+      if (reason.length < 5 || reason.length > 500) {
+        errEl.innerText = 'Debe indicar un motivo de corrección de entre 5 y 500 caracteres.';
+        errEl.style.display = 'block';
+        return;
+      }
+      errEl.style.display = 'none';
+
+      const btn = document.getElementById('btn-submit-edit-payment-admin');
+      paymentEditInFlight = true;
+      if (btn) {
+        btn.disabled = true;
+        btn.innerText = '⏳ Guardando...';
+      }
+
+      try {
+        const token = await getValidAdminToken();
+        if (!token) {
+          alert('Debe iniciar sesión como administrador activo para editar datos administrativos.');
+          return;
+        }
+        const { baseUrl, supabaseKey } = getSupabaseConfig();
+        const res = await fetch(baseUrl + '/rest/v1/rpc/rpc_update_distributor_payment_metadata', {
+          method: 'POST',
+          headers: {
+            'apikey': supabaseKey,
+            'Authorization': 'Bearer ' + token,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            p_payment_id: paymentId,
+            p_payment_method: method,
+            p_receipt_number: receipt || null,
+            p_reference_code: reference || null,
+            p_notes: notes || null,
+            p_reason: reason
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data && data.success) {
+          alert(data.code === 'NO_CHANGES' ? 'ℹ️ No se detectaron cambios respecto a los valores actuales.' : '✅ Datos administrativos actualizados y registrados en auditoría.');
+          paymentEditInFlight = false;
+          closeEditPaymentAdminModal();
+          await loadFinanceData();
+          if (activeProfileDistributorId) openDistributorProfileModal(activeProfileDistributorId);
+        } else {
+          errEl.innerText = data.message || data.error || ('Error HTTP ' + res.status);
+          errEl.style.display = 'block';
+        }
+      } catch (err) {
+        errEl.innerText = 'Error de conexión: ' + err.message;
+        errEl.style.display = 'block';
+      } finally {
+        paymentEditInFlight = false;
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = '<i data-lucide="check"></i> Guardar Corrección';
+        }
+      }
     }
 
 // I. Importación Controlada del Catálogo de Referencia
@@ -9190,9 +10267,15 @@
           </div>
         </div>
 
-        <div class="form-group">
-          <label>N° Comprobante / Referencia de Pago</label>
-          <input type="text" id="pay-reference" class="form-control" placeholder="ej. Transf. Banco Galicia #849201">
+        <div class="form-row">
+          <div class="form-group">
+            <label>N° de Comprobante</label>
+            <input type="text" id="pay-receipt-number" class="form-control" placeholder="ej. REC-0001-00042">
+          </div>
+          <div class="form-group">
+            <label>Referencia de Transferencia</label>
+            <input type="text" id="pay-reference" class="form-control" placeholder="ej. Banco Galicia #849201">
+          </div>
         </div>
 
         <div class="form-group">
@@ -9350,7 +10433,7 @@
         <div>
           <h4 style="font-size: 14px; font-weight: 700; color: #f8fafc; margin-bottom: 8px;">Cuotas Emitidas Bajo este Acuerdo</h4>
           <div class="table-container" style="max-height: 220px; overflow-y: auto;">
-            <table class="merchants-table" style="font-size: 12px;">
+            <table class="merchants-table b2b-table table-modal-compact table-modal-contract-invoices" style="font-size: 12px;">
               <thead>
                 <tr>
                   <th>Período</th>
@@ -9377,7 +10460,7 @@
 
   <!-- MODAL: DETALLE DE CUOTA B2B -->
   <div id="invoice-detail-modal" class="modal-overlay hidden">
-    <div class="modal" style="max-width: 680px; width: 95%; max-height: 90vh; display: flex; flex-direction: column;">
+    <div class="modal" style="max-width: 780px; width: 95%; max-height: 90vh; display: flex; flex-direction: column;">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; border-bottom: 1px solid var(--border); padding-bottom: 14px;">
         <div>
           <h3 id="invoice-detail-title" style="font-size: 18px; font-weight: 800; margin: 0; color: #ffffff;">Detalle de Cuota Publicitaria</h3>
@@ -9394,7 +10477,7 @@
         <div>
           <h4 style="font-size: 14px; font-weight: 700; color: #f8fafc; margin-bottom: 8px;">Cobranzas Acreditadas Imputadas a esta Cuota</h4>
           <div class="table-container" style="max-height: 220px; overflow-y: auto;">
-            <table class="merchants-table" style="font-size: 12px;">
+            <table class="merchants-table b2b-table table-modal-compact table-modal-invoice-payments" style="font-size: 12px;">
               <thead>
                 <tr>
                   <th style="text-align: center;">Fecha</th>
@@ -9429,13 +10512,105 @@
         <button class="btn btn-outline" style="padding: 6px;" onclick="closePaymentDetailModal()"><i data-lucide="x"></i></button>
       </div>
 
-      <div class="detail-grid" id="payment-detail-grid" style="margin-bottom: 18px;">
+      <div class="detail-grid" id="payment-detail-grid" style="margin-bottom: 14px;">
         <!-- Datos técnicos del pago -->
+      </div>
+
+      <div style="margin-bottom: 16px;">
+        <div style="font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; color: #38bdf8; margin-bottom: 8px;">Historial de Auditoría</div>
+        <div id="payment-detail-audit-list" style="display: flex; flex-direction: column; gap: 8px; max-height: 180px; overflow-y: auto;"></div>
       </div>
 
       <div style="display: flex; justify-content: flex-end; border-top: 1px solid var(--border); padding-top: 14px;">
         <button class="btn btn-outline" onclick="closePaymentDetailModal()">Cerrar</button>
       </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ANULAR PAGO B2B (ANULACIÓN LÓGICA SEGURA CON VISTA PREVIA DE SALDO) -->
+  <div id="void-payment-modal" class="modal-overlay hidden">
+    <div class="modal" style="max-width: 540px; width: 95%;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; border-bottom: 1px solid var(--border); padding-bottom: 12px;">
+        <h3 style="font-size: 18px; font-weight: 800; margin: 0; color: #f87171;">Anular Pago B2B</h3>
+        <button class="btn btn-outline" style="padding: 6px;" onclick="closeVoidPaymentModal()"><i data-lucide="x"></i></button>
+      </div>
+
+      <form id="void-payment-form" onsubmit="handleConfirmVoidPayment(event)">
+        <input type="hidden" id="void-pay-id">
+
+        <div id="void-pay-summary" style="padding: 12px 14px; background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 8px; margin-bottom: 14px; font-size: 12.5px; color: #e2e8f0; line-height: 1.5;"></div>
+
+        <div class="form-group">
+          <label>Motivo obligatorio de anulación *</label>
+          <textarea id="void-pay-reason" class="form-control" rows="3" minlength="5" maxlength="500" required placeholder="Ej.: Pago imputado por error en cuota equivocada o importe duplicado..."></textarea>
+        </div>
+
+        <label style="display: flex; align-items: flex-start; gap: 8px; font-size: 12px; color: #cbd5e1; margin-bottom: 12px; cursor: pointer;">
+          <input type="checkbox" id="void-pay-confirm-check" style="margin-top: 2px;">
+          <span>Confirmo que deseo anular este pago de forma permanente (el registro se conservará en el historial como Anulado y el saldo de la cuota se recalculará automáticamente).</span>
+        </label>
+
+        <div id="void-pay-error" style="display: none; padding: 8px 10px; border-radius: 6px; background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.35); color: #fca5a5; font-size: 12px; margin-bottom: 12px;"></div>
+
+        <div style="display: flex; gap: 10px; justify-content: flex-end; border-top: 1px solid var(--border); padding-top: 14px;">
+          <button type="button" class="btn btn-outline" onclick="closeVoidPaymentModal()">Cancelar</button>
+          <button type="submit" id="btn-submit-void-payment" class="btn btn-danger"><i data-lucide="ban"></i> Confirmar Anulación</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: EDITAR DATOS ADMINISTRATIVOS DE PAGO VIGENTE -->
+  <div id="edit-payment-admin-modal" class="modal-overlay hidden">
+    <div class="modal" style="max-width: 540px; width: 95%;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; border-bottom: 1px solid var(--border); padding-bottom: 12px;">
+        <h3 style="font-size: 18px; font-weight: 800; margin: 0; color: #38bdf8;">Editar Datos Administrativos del Pago</h3>
+        <button class="btn btn-outline" style="padding: 6px;" onclick="closeEditPaymentAdminModal()"><i data-lucide="x"></i></button>
+      </div>
+
+      <form id="edit-payment-admin-form" onsubmit="handleSavePaymentAdminMetadata(event)">
+        <input type="hidden" id="edit-pay-id">
+
+        <div id="edit-pay-locked-summary" style="padding: 11px 13px; background: rgba(15, 23, 42, 0.7); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 14px; font-size: 12px; color: #cbd5e1; line-height: 1.5;"></div>
+
+        <div class="form-group">
+          <label>Medio de Pago *</label>
+          <select id="edit-pay-method" class="form-control" required>
+            <option value="transferencia">Transferencia Bancaria</option>
+            <option value="efectivo">Efectivo / POS</option>
+            <option value="cheque">Cheque</option>
+            <option value="otro">Otro</option>
+          </select>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>N° de Comprobante</label>
+            <input type="text" id="edit-pay-receipt" class="form-control" placeholder="ej. REC-0001-00042">
+          </div>
+          <div class="form-group">
+            <label>Referencia de Transferencia</label>
+            <input type="text" id="edit-pay-reference" class="form-control" placeholder="ej. Banco Galicia #849201">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Observaciones</label>
+          <textarea id="edit-pay-notes" class="form-control" rows="2"></textarea>
+        </div>
+
+        <div class="form-group">
+          <label>Motivo de la corrección (auditoría) *</label>
+          <input type="text" id="edit-pay-reason" class="form-control" minlength="5" maxlength="500" required placeholder="Ej.: Corrección de número de comprobante mal tipeado">
+        </div>
+
+        <div id="edit-pay-error" style="display: none; padding: 8px 10px; border-radius: 6px; background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.35); color: #fca5a5; font-size: 12px; margin-bottom: 12px;"></div>
+
+        <div style="display: flex; gap: 10px; justify-content: flex-end; border-top: 1px solid var(--border); padding-top: 14px;">
+          <button type="button" class="btn btn-outline" onclick="closeEditPaymentAdminModal()">Cancelar</button>
+          <button type="submit" id="btn-submit-edit-payment-admin" class="btn btn-primary"><i data-lucide="check"></i> Guardar Corrección</button>
+        </div>
+      </form>
     </div>
   </div>
 
