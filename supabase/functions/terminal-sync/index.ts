@@ -593,13 +593,13 @@ Deno.serve(async (req: Request) => {
       .then(() => {});
 
     // -------------------------------------------------------------------------
-    // RUTA: /campaigns (Entrega de Campañas B2B con Control de Cupos Diarios)
+    // RUTA: /campaigns (Entrega de Campañas B2B con Control de Cupos Diarios y Totales)
     // -------------------------------------------------------------------------
     if (action === "campaigns" && req.method === "GET") {
-      // 1. Consultar campañas activas
+      // 1. Consultar campañas activas (mismo criterio base status = 'active' que la política RLS anon)
       const { data: allCampaigns, error: campErr } = await adminClient
         .from("campaigns")
-        .select("id, title, description, category, type, supplier_name, price, regular_price, unit_price, badge_text, image_url, logo_url, cta_text, whatsapp_number, whatsapp_message, status, priority, daily_limit, is_daily_limit_enabled, start_date, end_date, created_at")
+        .select("id, title, description, category, type, supplier_name, price, regular_price, unit_price, badge_text, image_url, logo_url, cta_text, whatsapp_number, whatsapp_message, status, priority, daily_limit, is_daily_limit_enabled, total_limit, is_total_limit_enabled, start_date, end_date, created_at")
         .eq("status", "active");
 
       if (campErr || !allCampaigns) {
@@ -610,40 +610,42 @@ Deno.serve(async (req: Request) => {
         });
       }
 
-      // 2. Consultar vista de cupos v_campaign_daily_quotas mediante service_role
+      const hasAnyLimit = (c: any) => Boolean(c.is_daily_limit_enabled) || Boolean(c.is_total_limit_enabled);
+
+      // 2. Consultar vista centralizada v_campaign_daily_quotas mediante service_role
+      // (evalúa tanto cupo diario AR como cupo total acumulado en is_quota_exhausted)
       const { data: quotas, error: quotaErr } = await adminClient
         .from("v_campaign_daily_quotas")
-        .select("campaign_id, is_quota_exhausted");
+        .select("campaign_id, is_quota_exhausted, is_daily_quota_exhausted, is_total_quota_exhausted");
 
       let filteredCampaigns: any[] = [];
 
       if (quotaErr || !quotas) {
         console.warn("[terminal-sync] Error al consultar v_campaign_daily_quotas. Aplicando Fail-Safe.");
         // REGLA DE SEGURIDAD FAIL-SAFE:
-        // Campañas ilimitadas (is_daily_limit_enabled = false) se entregan siempre.
-        // Campañas con cupo (is_daily_limit_enabled = true) se excluyen preventivamente ante fallas.
-        filteredCampaigns = allCampaigns.filter((c: any) => !c.is_daily_limit_enabled);
+        // Campañas sin límites (diario=false y total=false) se entregan siempre.
+        // Campañas con cualquier cupo habilitado (diario o total) se excluyen preventivamente ante fallas.
+        filteredCampaigns = allCampaigns.filter((c: any) => !hasAnyLimit(c));
       } else {
         const quotaMap = new Map<string, boolean>();
         for (const q of quotas) {
-          quotaMap.set(q.campaign_id, q.is_quota_exhausted);
+          const exhausted = Boolean(q.is_quota_exhausted) || Boolean(q.is_daily_quota_exhausted) || Boolean(q.is_total_quota_exhausted);
+          quotaMap.set(q.campaign_id, exhausted);
         }
 
         filteredCampaigns = allCampaigns.filter((c: any) => {
-          // Si la campaña no tiene límite diario habilitado, siempre se entrega
-          if (!c.is_daily_limit_enabled) {
+          // Si la campaña no tiene ningún límite habilitado, siempre se entrega
+          if (!hasAnyLimit(c)) {
             return true;
           }
 
-          // Si tiene límite habilitado, SOLO puede entregarse si existe una fila válida en la vista
-          // que confirme is_quota_exhausted = false.
+          // Si tiene límite diario y/o total habilitado, SOLO puede entregarse si la vista
+          // confirma explícitamente is_quota_exhausted === false.
           if (!quotaMap.has(c.id)) {
-            // Falta información en la vista -> exclusión preventiva
-            return false;
+            return false; // Exclusión preventiva por falta de información de cupo
           }
 
-          const isExhausted = quotaMap.get(c.id);
-          return isExhausted === false;
+          return quotaMap.get(c.id) === false;
         });
       }
 

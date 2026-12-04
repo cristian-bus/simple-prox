@@ -1878,6 +1878,239 @@
       }
     }
 
+
+    /* Segmentación Geográfica Multi-Localidad (v1.3.13 compatible) */
+    .geo-card {
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .geo-mode-group {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .geo-mode-btn {
+      appearance: none;
+      background: rgba(30, 41, 59, 0.75);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 8px;
+      color: #cbd5e1;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 8px 8px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      text-align: center;
+      line-height: 1.2;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .geo-mode-btn:hover {
+      background: rgba(51, 65, 85, 0.85);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #f8fafc;
+    }
+    .geo-mode-btn.active {
+      background: rgba(37, 99, 235, 0.24);
+      border-color: #38bdf8;
+      color: #ffffff;
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35);
+    }
+    .geo-cities-box {
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 10px;
+      padding: 10px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .geo-cities-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .geo-cities-search {
+      flex: 1;
+      min-width: 150px;
+      height: 32px;
+      padding: 4px 10px;
+      font-size: 12px;
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 7px;
+      color: #f8fafc;
+      outline: none;
+    }
+    .geo-cities-search:focus {
+      border-color: #38bdf8;
+    }
+    .geo-cities-count-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.16);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      white-space: nowrap;
+    }
+    .geo-cities-count-badge.empty {
+      background: rgba(239, 68, 68, 0.16);
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+    .geo-cities-mini-btn {
+      background: rgba(51, 65, 85, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      color: #cbd5e1;
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .geo-cities-mini-btn:hover {
+      background: rgba(71, 85, 105, 0.85);
+      color: #ffffff;
+    }
+    .date-conflict-btn {
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .date-conflict-btn.active-meta {
+      background: rgba(14, 165, 233, 0.28);
+      border-color: rgba(56, 189, 248, 0.85);
+      color: #e0f2fe;
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35);
+    }
+    .date-conflict-btn.active-sql {
+      background: rgba(245, 158, 11, 0.26);
+      border-color: rgba(251, 191, 36, 0.85);
+      color: #fef3c7;
+      box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.35);
+    }
+    .date-input-updated {
+      border-color: #38bdf8 !important;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.32) !important;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .geo-cities-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      max-height: 76px;
+      overflow-y: auto;
+      padding: 2px 0;
+    }
+    .geo-city-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(99, 102, 241, 0.22);
+      border: 1px solid rgba(129, 140, 248, 0.45);
+      color: #e0e7ff;
+      border-radius: 999px;
+      padding: 3px 8px 3px 10px;
+      font-size: 11.5px;
+      font-weight: 600;
+      line-height: 1.2;
+      max-width: 100%;
+    }
+    .geo-city-chip-remove {
+      background: transparent;
+      border: none;
+      color: #c7d2fe;
+      cursor: pointer;
+      font-size: 13px;
+      line-height: 1;
+      padding: 0 2px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+    .geo-city-chip-remove:hover {
+      background: rgba(239, 68, 68, 0.3);
+      color: #ffffff;
+    }
+    .geo-cities-checklist {
+      max-height: 152px;
+      overflow-y: auto;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+      padding-right: 4px;
+    }
+    .geo-city-option {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 8px;
+      border-radius: 7px;
+      background: rgba(30, 41, 59, 0.6);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      color: #e2e8f0;
+      font-size: 12px;
+      cursor: pointer;
+      user-select: none;
+      margin: 0;
+      min-width: 0;
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+    .geo-city-option:hover {
+      background: rgba(51, 65, 85, 0.8);
+      border-color: rgba(56, 189, 248, 0.35);
+    }
+    .geo-city-option.selected {
+      background: rgba(37, 99, 235, 0.22);
+      border-color: rgba(56, 189, 248, 0.55);
+      color: #ffffff;
+    }
+    .geo-city-option input[type="checkbox"] {
+      width: 14px;
+      height: 14px;
+      accent-color: #38bdf8;
+      cursor: pointer;
+      flex-shrink: 0;
+      margin: 0;
+    }
+    .geo-city-option span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .geo-summary-box {
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: rgba(30, 41, 59, 0.7);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      font-size: 11.5px;
+      color: #cbd5e1;
+      line-height: 1.45;
+    }
+    .geo-error-box {
+      display: none;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+      font-size: 11.5px;
+      line-height: 1.4;
+      font-weight: 600;
+    }
+    @media (max-width: 720px) {
+      .geo-mode-group { grid-template-columns: 1fr; }
+      .geo-cities-checklist { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
@@ -2764,13 +2997,14 @@
           <div class="form-row">
             <div class="form-group">
               <label>Fecha de Inicio (Opcional)</label>
-              <input type="date" id="form-start-date" class="form-control" onchange="updatePreview()">
+              <input type="date" id="form-start-date" class="form-control" oninput="updatePreview()" onchange="updatePreview()">
             </div>
             <div class="form-group">
               <label>Fecha de Fin / Vencimiento (Opcional)</label>
-              <input type="date" id="form-end-date" class="form-control" onchange="updatePreview()">
+              <input type="date" id="form-end-date" class="form-control" oninput="updatePreview()" onchange="updatePreview()">
             </div>
           </div>
+          <div id="form-date-conflict-notice" style="display:none; margin-top: 2px; margin-bottom: 12px; padding: 10px 12px; border-radius: 8px; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.35); color: #fca5a5; font-size: 11.5px; line-height: 1.45;"></div>
 
           <h4 style="margin-top:16px; color:#38bdf8; font-size:14px; margin-bottom: 10px;">4. Condiciones B2B y Contacto</h4>
           <div class="form-row">
@@ -2801,13 +3035,29 @@
           </div>
 
           <h4 style="margin-top:16px; color:#38bdf8; font-size:14px; margin-bottom: 10px;">5. Alcance Geográfico (Segmentación)</h4>
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-            <div class="form-group">
-              <label>Provincia / Cobertura *</label>
-              <select id="form-target-province" class="form-control" onchange="handleTargetProvinceChange()" oninput="handleTargetProvinceChange()">
-                <option value="ALL">🌐 Nacional (Todos los comercios del país)</option>
-                <option value="AR-X">📍 Córdoba</option>
+          <div class="geo-card" id="form-geo-section">
+            <div>
+              <label style="display: block; margin-bottom: 6px; font-size: 12px; color: #94a3b8;">Modalidad de cobertura *</label>
+              <div class="geo-mode-group" id="form-geo-mode-group" role="radiogroup" aria-label="Modalidad de cobertura geográfica">
+                <button type="button" class="geo-mode-btn active" id="geo-mode-btn-national" data-geo-mode="national" aria-pressed="true" onclick="setGeoMode('national')">
+                  🌐 Todo el país
+                </button>
+                <button type="button" class="geo-mode-btn" id="geo-mode-btn-province" data-geo-mode="province" aria-pressed="false" onclick="setGeoMode('province')">
+                  📍 Toda una provincia
+                </button>
+                <button type="button" class="geo-mode-btn" id="geo-mode-btn-cities" data-geo-mode="cities" aria-pressed="false" onclick="setGeoMode('cities')">
+                  🏙️ Localidades específicas
+                </button>
+              </div>
+            </div>
+
+            <div class="form-group" id="form-geo-province-row" style="margin-bottom: 0; display: none;">
+              <label>Provincia *</label>
+              <select id="form-target-province" class="form-control" onchange="handleTargetProvinceChange()">
+                <option value="ALL" hidden>🌐 Nacional (Todos los comercios del país)</option>
+                <option value="">— Seleccionar provincia —</option>
                 <option value="AR-D">📍 San Luis</option>
+                <option value="AR-X">📍 Córdoba</option>
                 <option value="AR-B">📍 Buenos Aires</option>
                 <option value="AR-C">📍 Ciudad Autónoma de Buenos Aires (CABA)</option>
                 <option value="AR-M">📍 Mendoza</option>
@@ -2832,19 +3082,57 @@
                 <option value="AR-A">📍 Salta</option>
               </select>
             </div>
-            <div class="form-group">
-              <label>Ciudad / Localidad Específica</label>
-              <select id="form-target-city" class="form-control" onchange="updatePreview()" oninput="updatePreview()">
-                <option value="ALL">📍 Toda la provincia (Todas las localidades)</option>
-              </select>
+
+            <div class="geo-cities-box" id="form-multi-city-box" style="display: none;">
+              <div class="geo-cities-toolbar">
+                <input type="text" id="form-city-search" class="geo-cities-search" placeholder="Buscar localidad..." oninput="renderCityChecklist()">
+                <span id="form-cities-count-badge" class="geo-cities-count-badge empty">0 seleccionadas</span>
+                <button type="button" class="geo-cities-mini-btn" onclick="selectAllProvinceCities()">Todas</button>
+                <button type="button" class="geo-cities-mini-btn" onclick="clearSelectedCities()">Limpiar</button>
+              </div>
+              <div id="form-selected-cities-chips" class="geo-cities-chips" style="display: none;"></div>
+              <div id="form-cities-checklist" class="geo-cities-checklist"></div>
+            </div>
+
+            <div id="form-geo-validation-error" class="geo-error-box"></div>
+            <div id="form-geo-coverage-summary" class="geo-summary-box">
+              🌐 Cobertura: <strong>Todo el país (Nacional)</strong> — visible para comercios habilitados de todas las provincias.
             </div>
           </div>
-          <small style="color: #94a3b8; font-size: 11.5px; display: block; margin-top: -4px; margin-bottom: 12px;">
-            Si seleccionas una ciudad (ej. Córdoba Capital), la oferta se mostrará únicamente a comercios de esa ciudad, excluyendo otras localidades como Río Cuarto. Al guardar, la cobertura elegida queda registrada explícitamente en B2B_META.
-          </small>
           <div id="form-geo-inferred-notice" style="display:none; margin-bottom: 10px; padding: 9px 12px; border-radius: 8px; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); color: #fcd34d; font-size: 11.5px; line-height: 1.45;"></div>
-          <div id="form-date-conflict-notice" style="display:none; margin-bottom: 10px; padding: 9px 12px; border-radius: 8px; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.35); color: #fca5a5; font-size: 11.5px; line-height: 1.45;"></div>
           <div id="form-status-preserve-notice" style="display:none; margin-bottom: 10px; padding: 9px 12px; border-radius: 8px; background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.3); color: #bae6fd; font-size: 11.5px; line-height: 1.45;"></div>
+
+          <h4 style="margin-top:16px; color:#38bdf8; font-size:14px; margin-bottom: 10px;">6. Límites de Impresiones (Opcional)</h4>
+          <div style="background: rgba(15, 23, 42, 0.55); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 12px;">
+            <div class="form-row">
+              <div class="form-group" style="margin-bottom: 0;">
+                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; margin-bottom: 6px;">
+                  <input type="checkbox" id="form-daily-limit-enabled" onchange="handleQuotaInputsChange()" style="width: 15px; height: 15px; accent-color: #38bdf8; cursor: pointer;">
+                  <span>Activar límite diario global</span>
+                </label>
+                <input type="number" id="form-daily-limit" class="form-control" min="1" step="1" placeholder="ej. 100" disabled oninput="handleQuotaInputsChange()">
+                <small style="color: #94a3b8; font-size: 11px; display: block; margin-top: 4px;">Se reinicia automáticamente a las 00:00 hs (Argentina).</small>
+              </div>
+              <div class="form-group" style="margin-bottom: 0;">
+                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; margin-bottom: 6px;">
+                  <input type="checkbox" id="form-total-limit-enabled" onchange="handleQuotaInputsChange()" style="width: 15px; height: 15px; accent-color: #a855f7; cursor: pointer;">
+                  <span>Activar límite total global</span>
+                </label>
+                <input type="number" id="form-total-limit" class="form-control" min="1" step="1" placeholder="ej. 1000" disabled oninput="handleQuotaInputsChange()">
+                <small style="color: #94a3b8; font-size: 11px; display: block; margin-top: 4px;">Tope acumulado histórico. Ampliar o desactivar conserva métricas.</small>
+              </div>
+            </div>
+
+            <div id="form-quota-live-summary" style="padding: 9px 11px; border-radius: 8px; background: rgba(30, 41, 59, 0.7); border: 1px solid rgba(148, 163, 184, 0.2); font-size: 11.5px; color: #cbd5e1; line-height: 1.5;">
+              Sin límites activos: la campaña rotará sin tope de impresiones dentro de su vigencia.
+            </div>
+
+            <div id="form-quota-warning" style="display: none; padding: 8px 10px; border-radius: 8px; background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.35); color: #fcd34d; font-size: 11.5px; line-height: 1.4;"></div>
+
+            <div style="font-size: 11px; color: #94a3b8; line-height: 1.45; border-top: 1px solid rgba(255, 255, 255, 0.06); padding-top: 8px;">
+              ℹ️ <strong>Límites aproximados (Soft Cap):</strong> los kioscos funcionan en modo offline-first y sincronizan lotes de impresiones y catálogo periódicamente (~10 min). Con varias terminales activas o temporalmente desconectadas puede producirse un excedente natural respecto del tope configurado.
+            </div>
+          </div>
 
           <div style="display: flex; gap: 12px; justify-content: flex-end; margin-top: 20px;">
             <button type="button" class="btn btn-outline" onclick="closeModal()">Cancelar</button>
@@ -2876,6 +3164,10 @@
               
               <div id="prev-min-box" style="font-size: 11px; color: #60a5fa; font-weight: 600; margin-bottom: 6px; display: none;">
                 Mínimo: <span id="prev-min-val">$0</span>
+              </div>
+
+              <div id="prev-vigencia" style="font-size: 11px; color: #94a3b8; font-weight: 500; margin-bottom: 6px;">
+                Vigencia: Permanente
               </div>
 
               <div class="preview-price-box">
@@ -3597,20 +3889,22 @@
       }
       if (selectedOpt && selectedOpt.dataset.province && document.getElementById('form-target-province')) {
         const prov = selectedOpt.dataset.province;
-        document.getElementById('form-target-province').value = prov;
-
-        let targetCity = 'ALL';
-        const distCityRaw = (selectedOpt.dataset.city || '').toLowerCase().trim();
-        if (distCityRaw && ARGENTINA_GEO_CITIES && ARGENTINA_GEO_CITIES[prov]) {
-          const found = ARGENTINA_GEO_CITIES[prov].find(c => 
-            distCityRaw.includes(c.name.toLowerCase()) || 
-            c.name.toLowerCase().includes(distCityRaw) ||
-            distCityRaw.includes(c.code.toLowerCase())
-          );
-          if (found) targetCity = found.code;
+        if (prov === 'ALL') {
+          applyGeoFormState('national', 'ALL', []);
+        } else {
+          let matchedCities = [];
+          const distCityRaw = (selectedOpt.dataset.city || '').toLowerCase().trim();
+          const provCities = typeof getCanonicalCitiesForProvince === 'function' ? getCanonicalCitiesForProvince(prov) : (ARGENTINA_GEO_CITIES[prov] || []);
+          if (distCityRaw && provCities.length > 0) {
+            const found = provCities.find(c =>
+              distCityRaw.includes(c.name.toLowerCase()) ||
+              c.name.toLowerCase().includes(distCityRaw) ||
+              distCityRaw.includes(c.code.toLowerCase())
+            );
+            if (found) matchedCities = [found.code];
+          }
+          applyGeoFormState(matchedCities.length > 0 ? 'cities' : 'province', prov, matchedCities);
         }
-
-        handleTargetProvinceChange(targetCity);
       }
       updatePreview();
     }
@@ -3653,7 +3947,34 @@
       return `${startFmt} → ${endFmt}`;
     }
 
-    // Catálogo offline de ciudades por provincia para segmentación precisa B2B
+    // Catálogo canónico de ciudades por provincia alineado 1:1 con POS comercial v1.3.13 (src/utils/argentinaGeo.js)
+    const ARGENTINA_GEO_PROVINCE_NAMES = {
+      'AR-C': 'Ciudad Autónoma de Buenos Aires',
+      'AR-B': 'Buenos Aires',
+      'AR-K': 'Catamarca',
+      'AR-H': 'Chaco',
+      'AR-U': 'Chubut',
+      'AR-X': 'Córdoba',
+      'AR-W': 'Corrientes',
+      'AR-E': 'Entre Ríos',
+      'AR-P': 'Formosa',
+      'AR-Y': 'Jujuy',
+      'AR-L': 'La Pampa',
+      'AR-F': 'La Rioja',
+      'AR-M': 'Mendoza',
+      'AR-N': 'Misiones',
+      'AR-Q': 'Neuquén',
+      'AR-R': 'Río Negro',
+      'AR-A': 'Salta',
+      'AR-J': 'San Juan',
+      'AR-D': 'San Luis',
+      'AR-Z': 'Santa Cruz',
+      'AR-S': 'Santa Fe',
+      'AR-G': 'Santiago del Estero',
+      'AR-V': 'Tierra del Fuego',
+      'AR-T': 'Tucumán'
+    };
+
     const ARGENTINA_GEO_CITIES = {
       'AR-C': [
         { code: 'CABA-CENTRO', name: 'Centro / Microcentro' },
@@ -3671,6 +3992,7 @@
         { code: 'BA-BAHIA-BLANCA', name: 'Bahía Blanca' },
         { code: 'BA-TANDIL', name: 'Tandil' },
         { code: 'BA-SAN-ISIDRO', name: 'San Isidro / V. López' },
+        { code: 'BA-VICENTE-LOPEZ', name: 'Vicente López' },
         { code: 'BA-SAN-MARTIN', name: 'General San Martín' },
         { code: 'BA-TIGRE', name: 'Tigre' },
         { code: 'BA-PILAR', name: 'Pilar' },
@@ -3679,7 +4001,14 @@
         { code: 'BA-LOMAS', name: 'Lomas de Zamora' },
         { code: 'BA-AVELLANEDA', name: 'Avellaneda' },
         { code: 'BA-MORON', name: 'Morón' },
-        { code: 'BA-LA-MATANZA', name: 'La Matanza' }
+        { code: 'BA-LA-MATANZA', name: 'La Matanza' },
+        { code: 'BA-SAN-MIGUEL', name: 'San Miguel' },
+        { code: 'BA-MERLO', name: 'Merlo' },
+        { code: 'BA-MORENO', name: 'Moreno' },
+        { code: 'BA-PERGAMINO', name: 'Pergamino' },
+        { code: 'BA-OLAVARRIA', name: 'Olavarría' },
+        { code: 'BA-JUNIN', name: 'Junín' },
+        { code: 'BA-OTRA', name: 'Otra localidad de Buenos Aires' }
       ],
       'AR-D': [
         { code: 'SL-CAPITAL', name: 'San Luis Capital' },
@@ -3709,151 +4038,378 @@
         { code: 'SF-SANTA-FE', name: 'Santa Fe Capital' },
         { code: 'SF-RAFAELA', name: 'Rafaela' },
         { code: 'SF-VENADO-TUERTO', name: 'Venado Tuerto' },
-        { code: 'SF-RECONQUISTA', name: 'Reconquista' }
+        { code: 'SF-RECONQUISTA', name: 'Reconquista' },
+        { code: 'SF-SANTO-TOME', name: 'Santo Tomé' },
+        { code: 'SF-VILLA-GOB-GALVEZ', name: 'Villa Gobernador Gálvez' },
+        { code: 'SF-ESPERANZA', name: 'Esperanza' },
+        { code: 'SF-OTRA', name: 'Otra localidad de Santa Fe' }
       ],
       'AR-M': [
         { code: 'MDZ-CAPITAL', name: 'Mendoza Capital' },
-        { code: 'MDZ-SAN-RAFAEL', name: 'San Rafael' },
-        { code: 'MDZ-GODOY-CRUZ', name: 'Godoy Cruz' },
         { code: 'MDZ-GUAYMALLEN', name: 'Guaymallén' },
+        { code: 'MDZ-GODOY-CRUZ', name: 'Godoy Cruz' },
         { code: 'MDZ-LAS-HERAS', name: 'Las Heras' },
+        { code: 'MDZ-SAN-RAFAEL', name: 'San Rafael' },
+        { code: 'MDZ-MAIPU', name: 'Maipú' },
         { code: 'MDZ-LUJAN', name: 'Luján de Cuyo' },
-        { code: 'MDZ-MAIPU', name: 'Maipú' }
+        { code: 'MDZ-SAN-MARTIN', name: 'San Martín' },
+        { code: 'MDZ-OTRA', name: 'Otra localidad de Mendoza' }
+      ],
+      'AR-J': [
+        { code: 'SJ-CAPITAL', name: 'San Juan Capital' },
+        { code: 'SJ-RAWSON', name: 'Rawson' },
+        { code: 'SJ-RIVADAVIA', name: 'Rivadavia' },
+        { code: 'SJ-CHIMBAS', name: 'Chimbas' },
+        { code: 'SJ-SANTA-LUCIA', name: 'Santa Lucía' },
+        { code: 'SJ-CAUCETE', name: 'Caucete' },
+        { code: 'SJ-POCITO', name: 'Pocito' },
+        { code: 'SJ-JACHAL', name: 'Jáchal' },
+        { code: 'SJ-OTRA', name: 'Otra localidad de San Juan' }
       ],
       'AR-T': [
         { code: 'TUC-CAPITAL', name: 'San Miguel de Tucumán' },
-        { code: 'TUC-TAFI-VIEJO', name: 'Tafí Viejo' },
+        { code: 'TUC-BANDA-RIO-SALI', name: 'Banda del Río Salí' },
+        { code: 'TUC-YERBA-BUENA', name: 'Yerba Buena' },
         { code: 'TUC-CONCEPCION', name: 'Concepción' },
-        { code: 'TUC-YERBA-BUENA', name: 'Yerba Buena' }
+        { code: 'TUC-TAFI-VIEJO', name: 'Tafí Viejo' },
+        { code: 'TUC-AGUILARES', name: 'Aguilares' },
+        { code: 'TUC-OTRA', name: 'Otra localidad de Tucumán' }
       ],
       'AR-E': [
         { code: 'ER-PARANA', name: 'Paraná' },
         { code: 'ER-CONCORDIA', name: 'Concordia' },
         { code: 'ER-GUALEGUAYCHU', name: 'Gualeguaychú' },
-        { code: 'ER-CDELU', name: 'Concepción del Uruguay' },
-        { code: 'ER-GUALEGUAY', name: 'Gualeguay' }
-      ],
-      'AR-W': [
-        { code: 'CR-CAPITAL', name: 'Corrientes Capital' },
-        { code: 'CR-GOYA', name: 'Goya' },
-        { code: 'CR-PASO-LIBRES', name: 'Paso de los Libres' },
-        { code: 'CR-CURUZU', name: 'Curuzú Cuatiá' }
-      ],
-      'AR-N': [
-        { code: 'MN-POSADAS', name: 'Posadas' },
-        { code: 'MN-IGUAZU', name: 'Puerto Iguazú' },
-        { code: 'MN-OBERA', name: 'Oberá' },
-        { code: 'MN-ELDORADO', name: 'Eldorado' }
-      ],
-      'AR-H': [
-        { code: 'CH-RESISTENCIA', name: 'Resistencia' },
-        { code: 'CH-SAENZ-PENA', name: 'P. Roque Sáenz Peña' },
-        { code: 'CH-VILLA-ANGELA', name: 'Villa Ángela' }
-      ],
-      'AR-P': [
-        { code: 'FM-CAPITAL', name: 'Formosa Capital' },
-        { code: 'FM-CLORINDA', name: 'Clorinda' }
-      ],
-      'AR-G': [
-        { code: 'SE-CAPITAL', name: 'Santiago del Estero Capital' },
-        { code: 'SE-LA-BANDA', name: 'La Banda' },
-        { code: 'SE-TERMAS', name: 'Termas de Río Hondo' }
-      ],
-      'AR-K': [
-        { code: 'CAT-CAPITAL', name: 'San Fernando del Valle' }
-      ],
-      'AR-F': [
-        { code: 'LR-CAPITAL', name: 'La Rioja Capital' },
-        { code: 'LR-CHILECITO', name: 'Chilecito' }
-      ],
-      'AR-J': [
-        { code: 'SJ-CAPITAL', name: 'San Juan Capital' },
-        { code: 'SJ-RAWSON', name: 'Rawson' },
-        { code: 'SJ-RIVADAVIA', name: 'Rivadavia' }
-      ],
-      'AR-L': [
-        { code: 'LP-SANTA-ROSA', name: 'Santa Rosa' },
-        { code: 'LP-GRAL-PICO', name: 'General Pico' }
-      ],
-      'AR-Q': [
-        { code: 'NQN-CAPITAL', name: 'Neuquén Capital' },
-        { code: 'NQN-SAN-MARTIN', name: 'San Martín de los Andes' },
-        { code: 'NQN-CUTRAL-CO', name: 'Cutral Có' }
-      ],
-      'AR-R': [
-        { code: 'RN-BARILOCHE', name: 'San Carlos de Bariloche' },
-        { code: 'RN-CIPOLLETTI', name: 'Cipolletti' },
-        { code: 'RN-ROCA', name: 'General Roca' },
-        { code: 'RN-VIEDMA', name: 'Viedma' }
-      ],
-      'AR-U': [
-        { code: 'CHB-COMODORO', name: 'Comodoro Rivadavia' },
-        { code: 'CHB-TRELEW', name: 'Trelew' },
-        { code: 'CHB-MADRYN', name: 'Puerto Madryn' }
-      ],
-      'AR-Z': [
-        { code: 'SC-RIO-GALLEGOS', name: 'Río Gallegos' },
-        { code: 'SC-CALETA', name: 'Caleta Olivia' },
-        { code: 'SC-CALAFATE', name: 'El Calafate' }
-      ],
-      'AR-V': [
-        { code: 'TDF-USHUAIA', name: 'Ushuaia' },
-        { code: 'TDF-RIO-GRANDE', name: 'Río Grande' }
-      ],
-      'AR-Y': [
-        { code: 'JUJ-CAPITAL', name: 'San Salvador de Jujuy' },
-        { code: 'JUJ-SAN-PEDRO', name: 'San Pedro' }
+        { code: 'ER-CONCEPCION-URUGUAY', name: 'Concepción del Uruguay' },
+        { code: 'ER-GUALEGUAY', name: 'Gualeguay' },
+        { code: 'ER-VILLAGUAY', name: 'Villaguay' },
+        { code: 'ER-CHAJARI', name: 'Chajarí' },
+        { code: 'ER-OTRA', name: 'Otra localidad de Entre Ríos' }
       ],
       'AR-A': [
-        { code: 'SAL-CAPITAL', name: 'Salta Capital' },
-        { code: 'SAL-ORAN', name: 'San Ramón de la Nueva Orán' },
-        { code: 'SAL-TARTAGAL', name: 'Tartagal' }
+        { code: 'SLA-CAPITAL', name: 'Salta Capital' },
+        { code: 'SLA-ORAN', name: 'San Ramón de la Nueva Orán' },
+        { code: 'SLA-TARTAGAL', name: 'Tartagal' },
+        { code: 'SLA-GRAL-GUEMES', name: 'General Güemes' },
+        { code: 'SLA-METAN', name: 'San José de Metán' },
+        { code: 'SLA-ROSARIO-LERMA', name: 'Rosario de Lerma' },
+        { code: 'SLA-OTRA', name: 'Otra localidad de Salta' }
       ]
     };
 
-    function handleTargetProvinceChange(targetCityToSelect = 'ALL') {
-      const provSelect = document.getElementById('form-target-province');
-      const citySelect = document.getElementById('form-target-city');
-      if (!provSelect || !citySelect) return;
+    // Etiquetas de solo lectura para códigos históricos discrepantes (sin mutar registros existentes)
+    const LEGACY_CITY_CODE_LABELS = {
+      'ER-CDELU': 'Concepción del Uruguay (histórico)',
+      'SAL-CAPITAL': 'Salta Capital (histórico)',
+      'SAL-ORAN': 'San Ramón de la Nueva Orán (histórico)',
+      'SAL-TARTAGAL': 'Tartagal (histórico)'
+    };
 
-      const provCode = provSelect.value;
-      citySelect.innerHTML = '';
+    function getCanonicalCitiesForProvince(provCode) {
+      if (!provCode || provCode === 'ALL') return [];
+      if (ARGENTINA_GEO_CITIES[provCode]) {
+        return ARGENTINA_GEO_CITIES[provCode];
+      }
+      const provName = ARGENTINA_GEO_PROVINCE_NAMES[provCode] || 'Provincia';
+      return [
+        { code: `${provCode}-CAPITAL`, name: `${provName} Capital` },
+        { code: `${provCode}-OTRA`, name: `Otra localidad de ${provName}` }
+      ];
+    }
 
-      if (provCode === 'ALL') {
-        citySelect.innerHTML = '<option value="ALL">🌐 Todo el país (Nacional)</option>';
-        citySelect.disabled = true;
-        citySelect.style.opacity = '0.6';
-        citySelect.style.cursor = 'not-allowed';
+    function resolveCityDisplayName(provCode, cityCode) {
+      if (!cityCode) return '';
+      const cities = getCanonicalCitiesForProvince(provCode);
+      const found = cities.find(it => it.code === cityCode);
+      if (found) return found.name;
+      if (LEGACY_CITY_CODE_LABELS[cityCode]) return LEGACY_CITY_CODE_LABELS[cityCode];
+      return cityCode;
+    }
+
+    function sanitizeTargetCityArray(rawCities) {
+      if (!Array.isArray(rawCities)) return [];
+      const seen = new Set();
+      const clean = [];
+      for (let i = 0; i < rawCities.length; i++) {
+        const val = typeof rawCities[i] === 'string' ? rawCities[i].trim() : '';
+        if (!val || val.toUpperCase() === 'ALL') continue;
+        if (!seen.has(val)) {
+          seen.add(val);
+          clean.push(val);
+        }
+      }
+      return clean;
+    }
+
+    function sanitizeTargetCitiesForProvince(provCode, rawCities) {
+      if (!provCode || provCode === 'ALL') return [];
+      const validCodes = new Set(getCanonicalCitiesForProvince(provCode).map(c => c.code));
+      return sanitizeTargetCityArray(rawCities).filter(code => validCodes.has(code));
+    }
+
+    let currentGeoMode = 'national';
+    let selectedTargetCities = [];
+
+    function showGeoValidationError(msg) {
+      const box = document.getElementById('form-geo-validation-error');
+      if (!box) return;
+      if (msg) {
+        box.textContent = '⚠️ ' + msg;
+        box.style.display = 'block';
       } else {
-        citySelect.disabled = false;
-        citySelect.style.opacity = '1';
-        citySelect.style.cursor = 'pointer';
+        box.textContent = '';
+        box.style.display = 'none';
+      }
+    }
 
-        const defaultOpt = document.createElement('option');
-        defaultOpt.value = 'ALL';
-        defaultOpt.textContent = '📍 Toda la provincia (Todas las localidades)';
-        citySelect.appendChild(defaultOpt);
+    function applyGeoFormState(mode, provCode, citiesArray) {
+      const provSelect = document.getElementById('form-target-province');
+      const searchInput = document.getElementById('form-city-search');
 
-        const cities = ARGENTINA_GEO_CITIES[provCode] || [
-          { code: `${provCode}-CAPITAL`, name: 'Capital' },
-          { code: `${provCode}-OTRA`, name: 'Otras localidades' }
-        ];
+      const normalizedMode = (mode === 'province' || mode === 'cities') ? mode : 'national';
+      currentGeoMode = normalizedMode;
 
-        cities.forEach(c => {
-          const opt = document.createElement('option');
-          opt.value = c.code;
-          opt.textContent = `🏙️ ${c.name}`;
-          citySelect.appendChild(opt);
-        });
+      if (searchInput) searchInput.value = '';
 
-        if (targetCityToSelect && targetCityToSelect !== 'ALL') {
-          citySelect.value = targetCityToSelect;
+      if (normalizedMode === 'national') {
+        if (provSelect) provSelect.value = 'ALL';
+        selectedTargetCities = [];
+      } else {
+        const targetProv = (provCode && provCode !== 'ALL') ? provCode : '';
+        if (provSelect) provSelect.value = targetProv;
+        if (normalizedMode === 'cities' && targetProv) {
+          selectedTargetCities = sanitizeTargetCitiesForProvince(targetProv, citiesArray || []);
         } else {
-          citySelect.value = 'ALL';
+          selectedTargetCities = [];
         }
       }
 
+      showGeoValidationError('');
+      syncGeoModeUI();
       updatePreview();
+    }
+
+    function setGeoMode(mode) {
+      const provSelect = document.getElementById('form-target-province');
+      const currentProv = provSelect ? provSelect.value : 'ALL';
+
+      if (mode === 'national') {
+        applyGeoFormState('national', 'ALL', []);
+        return;
+      }
+
+      const nextProv = (currentProv && currentProv !== 'ALL') ? currentProv : '';
+      if (mode === 'province') {
+        applyGeoFormState('province', nextProv, []);
+      } else if (mode === 'cities') {
+        const preservedCities = nextProv ? sanitizeTargetCitiesForProvince(nextProv, selectedTargetCities) : [];
+        applyGeoFormState('cities', nextProv, preservedCities);
+      }
+    }
+
+    function handleTargetProvinceChange(presetCities) {
+      const provSelect = document.getElementById('form-target-province');
+      if (!provSelect) return;
+
+      const provCode = provSelect.value;
+      const searchInput = document.getElementById('form-city-search');
+      if (searchInput) searchInput.value = '';
+
+      // Si se invoca programáticamente con parámetro legado o array
+      if (presetCities !== undefined) {
+        if (!provCode || provCode === 'ALL') {
+          applyGeoFormState('national', 'ALL', []);
+        } else if (Array.isArray(presetCities)) {
+          const clean = sanitizeTargetCitiesForProvince(provCode, presetCities);
+          applyGeoFormState(clean.length > 0 ? 'cities' : 'province', provCode, clean);
+        } else if (typeof presetCities === 'string' && presetCities.trim() && presetCities.toUpperCase() !== 'ALL') {
+          const clean = sanitizeTargetCitiesForProvince(provCode, [presetCities]);
+          applyGeoFormState(clean.length > 0 ? 'cities' : 'province', provCode, clean);
+        } else {
+          applyGeoFormState('province', provCode, []);
+        }
+        return;
+      }
+
+      // Cambio manual de provincia por el administrador:
+      // limpiar siempre las localidades de la provincia anterior y exigir nueva selección
+      selectedTargetCities = [];
+      showGeoValidationError('');
+      syncGeoModeUI();
+      updatePreview();
+    }
+
+    function syncGeoModeUI() {
+      const modes = ['national', 'province', 'cities'];
+      modes.forEach(m => {
+        const btn = document.getElementById('geo-mode-btn-' + m);
+        if (btn) {
+          const isAct = currentGeoMode === m;
+          btn.classList.toggle('active', isAct);
+          btn.setAttribute('aria-pressed', isAct ? 'true' : 'false');
+        }
+      });
+
+      const provRow = document.getElementById('form-geo-province-row');
+      const provSelect = document.getElementById('form-target-province');
+      const multiBox = document.getElementById('form-multi-city-box');
+      const provCode = provSelect ? provSelect.value : 'ALL';
+
+      if (provRow) {
+        provRow.style.display = currentGeoMode === 'national' ? 'none' : 'block';
+      }
+
+      if (multiBox) {
+        const showMulti = currentGeoMode === 'cities' && Boolean(provCode) && provCode !== 'ALL';
+        multiBox.style.display = showMulti ? 'flex' : 'none';
+      }
+
+      renderSelectedCityChips();
+      renderCityChecklist();
+      updateGeoCoverageSummary();
+    }
+
+    function toggleTargetCity(cityCode) {
+      const provSelect = document.getElementById('form-target-province');
+      const provCode = provSelect ? provSelect.value : '';
+      if (!provCode || provCode === 'ALL') return;
+
+      const validCodes = new Set(getCanonicalCitiesForProvince(provCode).map(c => c.code));
+      if (!validCodes.has(cityCode)) return;
+
+      if (selectedTargetCities.includes(cityCode)) {
+        selectedTargetCities = selectedTargetCities.filter(c => c !== cityCode);
+      } else {
+        selectedTargetCities = [...selectedTargetCities, cityCode];
+      }
+
+      showGeoValidationError('');
+      renderSelectedCityChips();
+      renderCityChecklist();
+      updateGeoCoverageSummary();
+      updatePreview();
+    }
+
+    function removeTargetCity(cityCode) {
+      selectedTargetCities = selectedTargetCities.filter(c => c !== cityCode);
+      renderSelectedCityChips();
+      renderCityChecklist();
+      updateGeoCoverageSummary();
+      updatePreview();
+    }
+
+    function selectAllProvinceCities() {
+      const provSelect = document.getElementById('form-target-province');
+      const provCode = provSelect ? provSelect.value : '';
+      if (!provCode || provCode === 'ALL') return;
+      selectedTargetCities = getCanonicalCitiesForProvince(provCode).map(c => c.code);
+      showGeoValidationError('');
+      renderSelectedCityChips();
+      renderCityChecklist();
+      updateGeoCoverageSummary();
+      updatePreview();
+    }
+
+    function clearSelectedCities() {
+      selectedTargetCities = [];
+      renderSelectedCityChips();
+      renderCityChecklist();
+      updateGeoCoverageSummary();
+      updatePreview();
+    }
+
+    function renderSelectedCityChips() {
+      const chipsBox = document.getElementById('form-selected-cities-chips');
+      const countBadge = document.getElementById('form-cities-count-badge');
+      const provSelect = document.getElementById('form-target-province');
+      const provCode = provSelect ? provSelect.value : '';
+
+      const count = selectedTargetCities.length;
+      if (countBadge) {
+        countBadge.textContent = count === 1 ? '1 seleccionada' : `${count} seleccionadas`;
+        countBadge.classList.toggle('empty', count === 0);
+      }
+
+      if (!chipsBox) return;
+      if (count === 0) {
+        chipsBox.innerHTML = '';
+        chipsBox.style.display = 'none';
+        return;
+      }
+
+      const esc = typeof escapeHtml === 'function' ? escapeHtml : (s => String(s || '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])));
+      chipsBox.style.display = 'flex';
+      chipsBox.innerHTML = selectedTargetCities.map(code => {
+        const label = resolveCityDisplayName(provCode, code);
+        return `<span class="geo-city-chip" data-city-code="${esc(code)}"><span>${esc(label)}</span><button type="button" class="geo-city-chip-remove" title="Quitar ${esc(label)}" aria-label="Quitar ${esc(label)}" onclick="removeTargetCity('${esc(code)}')">&times;</button></span>`;
+      }).join('');
+    }
+
+    function renderCityChecklist() {
+      const listEl = document.getElementById('form-cities-checklist');
+      const provSelect = document.getElementById('form-target-province');
+      const searchEl = document.getElementById('form-city-search');
+      if (!listEl || !provSelect) return;
+
+      const provCode = provSelect.value;
+      if (currentGeoMode !== 'cities' || !provCode || provCode === 'ALL') {
+        listEl.innerHTML = '';
+        return;
+      }
+
+      const cities = getCanonicalCitiesForProvince(provCode);
+      const q = (searchEl ? searchEl.value : '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+      const filtered = q
+        ? cities.filter(c => {
+            const normName = c.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+            const normCode = c.code.toLowerCase();
+            return normName.includes(q) || normCode.includes(q);
+          })
+        : cities;
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = '<div style="grid-column: 1 / -1; text-align: center; color: #94a3b8; font-size: 11.5px; padding: 10px 4px;">No se encontraron localidades para esa búsqueda.</div>';
+        return;
+      }
+
+      const esc = typeof escapeHtml === 'function' ? escapeHtml : (s => String(s || '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])));
+      listEl.innerHTML = filtered.map(c => {
+        const isChecked = selectedTargetCities.includes(c.code);
+        return `<label class="geo-city-option ${isChecked ? 'selected' : ''}" title="${esc(c.name)} (${esc(c.code)})"><input type="checkbox" value="${esc(c.code)}" ${isChecked ? 'checked' : ''} onchange="toggleTargetCity('${esc(c.code)}')"><span>${esc(c.name)}</span></label>`;
+      }).join('');
+    }
+
+    function updateGeoCoverageSummary() {
+      const box = document.getElementById('form-geo-coverage-summary');
+      const provSelect = document.getElementById('form-target-province');
+      if (!box) return;
+
+      const provCode = provSelect ? provSelect.value : 'ALL';
+      const esc = typeof escapeHtml === 'function' ? escapeHtml : (s => String(s || '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])));
+
+      if (currentGeoMode === 'national') {
+        box.innerHTML = '🌐 Cobertura: <strong>Todo el país (Nacional)</strong> — visible para comercios habilitados de todas las provincias.';
+        return;
+      }
+
+      if (!provCode || provCode === 'ALL') {
+        box.innerHTML = '📍 Seleccioná una <strong>provincia</strong> para definir el alcance geográfico.';
+        return;
+      }
+
+      const provName = ARGENTINA_GEO_PROVINCE_NAMES[provCode] || provCode;
+      if (currentGeoMode === 'province') {
+        box.innerHTML = `📍 Cobertura: <strong>Toda la provincia de ${esc(provName)}</strong> — incluye todas sus localidades.`;
+        return;
+      }
+
+      const count = selectedTargetCities.length;
+      if (count === 0) {
+        box.innerHTML = `⚠️ Cobertura incompleta en <strong>${esc(provName)}</strong>: seleccioná al menos <strong>1 localidad</strong> para poder guardar (no se convertirá automáticamente a toda la provincia).`;
+        return;
+      }
+
+      const names = selectedTargetCities.map(code => resolveCityDisplayName(provCode, code));
+      box.innerHTML = `🏙️ Cobertura: <strong>${esc(provName)}</strong> · <strong>${count} ${count === 1 ? 'localidad' : 'localidades'}</strong> (${esc(names.join(', '))}). Excluye el resto de la provincia y del país.`;
     }
 
     function embedB2BMetadata(rawDescription, meta = {}) {
@@ -3862,10 +4418,34 @@
       if (meta.minPurchase !== undefined) validMeta.minPurchase = meta.minPurchase ? Number(meta.minPurchase) : null;
       if (meta.minPurchaseType !== undefined) validMeta.minPurchaseType = meta.minPurchaseType ? String(meta.minPurchaseType) : null;
       if (meta.conditions !== undefined) validMeta.conditions = meta.conditions ? String(meta.conditions).trim() : null;
-      if (meta.startDate !== undefined) validMeta.startDate = meta.startDate ? String(meta.startDate).trim() : null;
-      if (meta.endDate !== undefined) validMeta.endDate = meta.endDate ? String(meta.endDate).trim() : null;
+      const normalizeMetaDate = (val) => {
+        if (val === null || val === '') return null;
+        if (typeof toLocalYmd === 'function') {
+          const ymd = toLocalYmd(val);
+          return ymd || null;
+        }
+        const s = String(val).trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+        const parsed = new Date(s);
+        if (!isNaN(parsed.getTime())) {
+          const ar = new Date(parsed.getTime() - 3 * 3600 * 1000);
+          return ar.toISOString().slice(0, 10);
+        }
+        const m = s.match(/^(\d{4}-\d{2}-\d{2})/);
+        return m ? m[1] : null;
+      };
+      if (meta.startDate !== undefined) validMeta.startDate = normalizeMetaDate(meta.startDate);
+      if (meta.endDate !== undefined) validMeta.endDate = normalizeMetaDate(meta.endDate);
       if (meta.targetProvinces !== undefined) validMeta.targetProvinces = Array.isArray(meta.targetProvinces) ? meta.targetProvinces : (meta.targetProvinces ? [meta.targetProvinces] : null);
-      if (meta.targetCities !== undefined) validMeta.targetCities = Array.isArray(meta.targetCities) ? meta.targetCities : (meta.targetCities ? [meta.targetCities] : null);
+      if (meta.targetCities !== undefined) {
+        if (meta.targetCities === null) {
+          validMeta.targetCities = null;
+        } else {
+          const rawArr = Array.isArray(meta.targetCities) ? meta.targetCities : [meta.targetCities];
+          const cleanCities = sanitizeTargetCityArray(rawArr);
+          validMeta.targetCities = cleanCities.length > 0 ? cleanCities : null;
+        }
+      }
 
       if (Object.keys(validMeta).length === 0) return cleanDesc;
       const metaStr = JSON.stringify(validMeta);
@@ -3942,58 +4522,73 @@
       return PROVINCE_DISPLAY_NAMES[code] || (code === 'ALL' ? '🌐 Nacional' : '📍 ' + code);
     }
 
-    // Convierte YYYY-MM-DD o timestamp ISO/PostgreSQL a fecha calendario local YYYY-MM-DD sin desplazamiento UTC
+    // Referencia temporal oficial publicitaria: America/Argentina/Buenos_Aires (UTC-3 sin DST)
+    const CAMPAIGN_TIMEZONE = 'America/Argentina/Buenos_Aires';
+    const CAMPAIGN_TZ_OFFSET = '-03:00';
+
+    // Convierte YYYY-MM-DD o timestamp ISO/PostgreSQL a fecha calendario YYYY-MM-DD en hora Argentina (independiente de la TZ del navegador)
     function toLocalYmd(dateVal) {
       if (!dateVal) return '';
-      const str = String(dateVal).trim();
+      if (dateVal instanceof Date) {
+        if (isNaN(dateVal.getTime())) return '';
+      }
+      const str = (dateVal instanceof Date) ? dateVal.toISOString() : String(dateVal).trim();
       if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
         return str;
       }
-      const d = new Date(str);
+      const d = (dateVal instanceof Date) ? dateVal : new Date(str);
       if (isNaN(d.getTime())) {
         const m = str.match(/^(\d{4}-\d{2}-\d{2})/);
         return m ? m[1] : '';
       }
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, '0');
-      const day = String(d.getDate()).padStart(2, '0');
+      try {
+        if (typeof Intl !== 'undefined' && typeof Intl.DateTimeFormat === 'function') {
+          const parts = new Intl.DateTimeFormat('en-CA', {
+            timeZone: CAMPAIGN_TIMEZONE,
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit'
+          }).formatToParts(d);
+          const y = parts.find(p => p.type === 'year')?.value;
+          const m = parts.find(p => p.type === 'month')?.value;
+          const day = parts.find(p => p.type === 'day')?.value;
+          if (y && m && day) return `${y}-${m}-${day}`;
+        }
+      } catch (e) {}
+      // Fallback aritmético exacto UTC-3 (Argentina sin horario de verano)
+      const arMs = d.getTime() - (3 * 60 * 60 * 1000);
+      const arDate = new Date(arMs);
+      const y = arDate.getUTCFullYear();
+      const m = String(arDate.getUTCMonth() + 1).padStart(2, '0');
+      const day = String(arDate.getUTCDate()).padStart(2, '0');
       return `${y}-${m}-${day}`;
     }
 
-    // Construye timestamp ISO con offset de zona horaria local para guardar start_date/end_date sin desplazamiento de día
+    // Construye timestamp ISO con offset fijo de Argentina (-03:00) para guardar start_date/end_date sin desplazamiento de día
     function buildLocalIsoBoundary(ymd, isEnd = false) {
       const clean = toLocalYmd(ymd);
       if (!clean) return null;
-      const [y, m, d] = clean.split('-').map(Number);
-      const localDate = isEnd
-        ? new Date(y, m - 1, d, 23, 59, 59, 0)
-        : new Date(y, m - 1, d, 0, 0, 0, 0);
-      const offsetMin = -localDate.getTimezoneOffset();
-      const sign = offsetMin >= 0 ? '+' : '-';
-      const absMin = Math.abs(offsetMin);
-      const offH = String(Math.floor(absMin / 60)).padStart(2, '0');
-      const offM = String(absMin % 60).padStart(2, '0');
       const timePart = isEnd ? '23:59:59' : '00:00:00';
-      return `${clean}T${timePart}${sign}${offH}:${offM}`;
+      return `${clean}T${timePart}${CAMPAIGN_TZ_OFFSET}`;
     }
 
     function parseDateToBoundaryMs(dateVal, isEnd = false) {
       if (!dateVal) return NaN;
       const str = String(dateVal).trim();
       if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
-        const [y, m, d] = str.split('-').map(Number);
-        return isEnd
-          ? new Date(y, m - 1, d, 23, 59, 59, 999).getTime()
-          : new Date(y, m - 1, d, 0, 0, 0, 0).getTime();
+        const timePart = isEnd ? '23:59:59.999' : '00:00:00.000';
+        return new Date(`${str}T${timePart}${CAMPAIGN_TZ_OFFSET}`).getTime();
       }
       return new Date(str).getTime();
     }
 
-    // Resuelve fechas efectivas según el mismo criterio de Simple ProX v1.3.13 y detecta contradicciones DB vs B2B_META
+    // Resuelve fechas efectivas en hora Argentina y detecta contradicciones DB vs B2B_META (respetando endDate: null explícito)
     function resolveCampaignDates(c) {
       if (!c) {
         return {
           metaStart: null, metaEnd: null, sqlStart: null, sqlEnd: null,
+          metaStartYmd: '', metaEndYmd: '', sqlStartYmd: '', sqlEndYmd: '',
+          hasExplicitNoEnd: false,
           effectiveStartRaw: null, effectiveEndRaw: null,
           effectiveStartYmd: '', effectiveEndYmd: '',
           startMs: NaN, endMs: NaN,
@@ -4010,16 +4605,18 @@
       const sqlStart = c.sqlStartDate !== undefined ? c.sqlStartDate : (c.start_date || null);
       const sqlEnd = c.sqlEndDate !== undefined ? c.sqlEndDate : (c.end_date || null);
 
-      // Prioridad idéntica a adSyncEngine.js (POS v1.3.13): meta.startDate/endDate si existe valor no vacío, sino SQL/c.startDate
+      const hasExplicitNoEnd = metaEnd === null;
+
+      // Prioridad de fechas efectivas: B2B_META explícito (incluyendo endDate: null sin vencimiento), sino SQL/c.startDate
       const effectiveStartRaw = (metaStart !== undefined && metaStart !== null && metaStart !== '')
         ? metaStart
         : (c.startDate || sqlStart || null);
-      const effectiveEndRaw = (metaEnd !== undefined && metaEnd !== null && metaEnd !== '')
-        ? metaEnd
-        : (c.endDate || sqlEnd || null);
+      const effectiveEndRaw = hasExplicitNoEnd
+        ? null
+        : ((metaEnd !== undefined && metaEnd !== '') ? metaEnd : (c.endDate || sqlEnd || null));
 
       const effectiveStartYmd = toLocalYmd(effectiveStartRaw);
-      const effectiveEndYmd = toLocalYmd(effectiveEndRaw);
+      const effectiveEndYmd = hasExplicitNoEnd ? '' : toLocalYmd(effectiveEndRaw);
 
       const metaStartYmd = (metaStart !== undefined && metaStart !== null && metaStart !== '') ? toLocalYmd(metaStart) : '';
       const metaEndYmd = (metaEnd !== undefined && metaEnd !== null && metaEnd !== '') ? toLocalYmd(metaEnd) : '';
@@ -4032,8 +4629,10 @@
       }
       if (metaEndYmd && sqlEndYmd && metaEndYmd !== sqlEndYmd) {
         conflicts.push(`Fin: B2B_META (${formatHumanDate(metaEndYmd)}) ≠ Supabase (${formatHumanDate(sqlEndYmd)})`);
-      } else if (metaEnd === null && sqlEndYmd) {
+      } else if (hasExplicitNoEnd && sqlEndYmd) {
         conflicts.push(`Fin: B2B_META indica sin vencimiento ≠ Supabase (${formatHumanDate(sqlEndYmd)})`);
+      } else if (metaEndYmd && sqlEnd === null && (c.sqlEndDate !== undefined || c.end_date !== undefined)) {
+        conflicts.push(`Fin: B2B_META (${formatHumanDate(metaEndYmd)}) ≠ Supabase (sin vencimiento)`);
       }
 
       return {
@@ -4041,15 +4640,20 @@
         metaEnd: metaEnd !== undefined ? metaEnd : null,
         sqlStart,
         sqlEnd,
+        metaStartYmd,
+        metaEndYmd,
+        sqlStartYmd,
+        sqlEndYmd,
+        hasExplicitNoEnd,
         effectiveStartRaw,
         effectiveEndRaw,
         effectiveStartYmd,
         effectiveEndYmd,
         startMs: parseDateToBoundaryMs(effectiveStartRaw, false),
-        endMs: parseDateToBoundaryMs(effectiveEndRaw, true),
+        endMs: hasExplicitNoEnd ? NaN : parseDateToBoundaryMs(effectiveEndRaw, true),
         hasDateConflict: conflicts.length > 0,
         conflictDetail: conflicts.join(' · '),
-        vigenciaText: formatVigenciaText(effectiveStartYmd || effectiveStartRaw, effectiveEndYmd || effectiveEndRaw)
+        vigenciaText: formatVigenciaText(effectiveStartYmd || effectiveStartRaw, hasExplicitNoEnd ? null : (effectiveEndYmd || effectiveEndRaw))
       };
     }
 
@@ -4086,6 +4690,7 @@
       if (!c) {
         return {
           provinceCode: 'ALL', cityCode: null, cityName: null,
+          cityCodes: [], cityNames: [], fullCitiesLabel: null, geoMode: 'national',
           scopeType: 'national', source: 'inferred',
           sourceLabel: 'Inferida', badgeLabel: '🌐 Nacional (inferida)',
           inferenceReason: '', distributorGeo
@@ -4108,22 +4713,48 @@
       if (explicitProvs && explicitProvs.length > 0) {
         const provCode = explicitProvs.includes('ALL') ? 'ALL' : explicitProvs[0];
         const scopeType = provCode === 'ALL' ? 'national' : 'provincial';
-        let cityCode = null;
-        let cityName = null;
-        if (scopeType === 'provincial' && explicitCities && !explicitCities.includes('ALL')) {
-          cityCode = explicitCities[0];
-          cityName = cityCode;
-          if (typeof ARGENTINA_GEO_CITIES !== 'undefined' && ARGENTINA_GEO_CITIES[provCode]) {
-            const foundCity = ARGENTINA_GEO_CITIES[provCode].find(it => it.code === cityCode);
-            if (foundCity) cityName = foundCity.name;
+        let cityCodes = [];
+        let cityNames = [];
+        if (scopeType === 'provincial' && Array.isArray(explicitCities) && explicitCities.length > 0) {
+          const hasAllToken = explicitCities.some(v => String(v || '').trim().toUpperCase() === 'ALL');
+          if (!hasAllToken) {
+            const seen = new Set();
+            const provCatalog = (typeof getCanonicalCitiesForProvince === 'function')
+              ? getCanonicalCitiesForProvince(provCode)
+              : ((typeof ARGENTINA_GEO_CITIES !== 'undefined' && ARGENTINA_GEO_CITIES[provCode]) ? ARGENTINA_GEO_CITIES[provCode] : []);
+            const legacyLabels = (typeof LEGACY_CITY_CODE_LABELS !== 'undefined') ? LEGACY_CITY_CODE_LABELS : {};
+
+            explicitCities.forEach(rawCode => {
+              const code = typeof rawCode === 'string' ? rawCode.trim() : '';
+              if (!code || code.toUpperCase() === 'ALL' || seen.has(code)) return;
+              seen.add(code);
+              cityCodes.push(code);
+              const foundCity = provCatalog.find(it => it.code === code);
+              cityNames.push(foundCity ? foundCity.name : (legacyLabels[code] || code));
+            });
           }
         }
+        const cityCode = cityCodes.length > 0 ? cityCodes[0] : null;
+        const fullCitiesLabel = cityNames.length > 0 ? cityNames.join(', ') : null;
+        const cityName = fullCitiesLabel;
         const baseLabel = getProvinceDisplayName(provCode);
-        const badgeLabel = cityName ? `${baseLabel} · ${cityName}` : baseLabel;
+        let badgeLabel = baseLabel;
+        if (cityNames.length === 1) {
+          badgeLabel = `${baseLabel} · ${cityNames[0]}`;
+        } else if (cityNames.length === 2) {
+          badgeLabel = `${baseLabel} · ${cityNames[0]}, ${cityNames[1]}`;
+        } else if (cityNames.length > 2) {
+          badgeLabel = `${baseLabel} · ${cityNames[0]}, ${cityNames[1]} (+${cityNames.length - 2})`;
+        }
+        const geoMode = scopeType === 'national' ? 'national' : (cityCodes.length > 0 ? 'cities' : 'province');
         return {
           provinceCode: provCode,
           cityCode,
           cityName,
+          cityCodes,
+          cityNames,
+          fullCitiesLabel,
+          geoMode,
           scopeType,
           source: 'explicit',
           sourceLabel: 'Explícita (B2B_META)',
@@ -4143,6 +4774,10 @@
           provinceCode: 'AR-D',
           cityCode: null,
           cityName: null,
+          cityCodes: [],
+          cityNames: [],
+          fullCitiesLabel: null,
+          geoMode: 'province',
           scopeType: 'provincial',
           source: 'inferred',
           sourceLabel: 'Inferida (sin B2B_META)',
@@ -4157,6 +4792,10 @@
           provinceCode: 'AR-X',
           cityCode: null,
           cityName: null,
+          cityCodes: [],
+          cityNames: [],
+          fullCitiesLabel: null,
+          geoMode: 'province',
           scopeType: 'provincial',
           source: 'inferred',
           sourceLabel: 'Inferida (sin B2B_META)',
@@ -4170,6 +4809,10 @@
         provinceCode: 'ALL',
         cityCode: null,
         cityName: null,
+        cityCodes: [],
+        cityNames: [],
+        fullCitiesLabel: null,
+        geoMode: 'national',
         scopeType: 'national',
         source: 'inferred',
         sourceLabel: 'Inferida (sin B2B_META)',
@@ -4179,18 +4822,52 @@
       };
     }
 
-    // Impresiones registradas hoy (fecha calendario local) para evaluar cupo diario
+    // Fecha calendario oficial de Argentina (YYYY-MM-DD) alineada con Supabase (UTC-3)
+    function getArgentinaTodayString() {
+      try {
+        const parts = new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'America/Argentina/Buenos_Aires',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit'
+        }).formatToParts(new Date());
+        const y = parts.find(p => p.type === 'year')?.value;
+        const m = parts.find(p => p.type === 'month')?.value;
+        const d = parts.find(p => p.type === 'day')?.value;
+        if (y && m && d) return `${y}-${m}-${d}`;
+      } catch (e) {}
+      return getLocalTodayString();
+    }
+
+    // Impresiones registradas hoy (día calendario Argentina) para evaluar cupo diario
     function getCampaignTodayImpressions(c) {
       if (!c) return 0;
       if (typeof c.impressionsToday === 'number' && !isNaN(c.impressionsToday)) {
         return c.impressionsToday;
       }
       const events = (typeof rawEvents !== 'undefined' && Array.isArray(rawEvents)) ? rawEvents : [];
-      const todayStr = getLocalTodayString();
+      const todayStr = getArgentinaTodayString();
       let sum = 0;
       for (let i = 0; i < events.length; i++) {
         const e = events[i];
         if ((e.campaign_id === c.id || e.campaign_id === c.title) && e.event_type === 'impression' && e.event_date === todayStr) {
+          sum += (typeof getValidEventCount === 'function' ? getValidEventCount(e.event_count) : (Number(e.event_count) || 0));
+        }
+      }
+      return sum;
+    }
+
+    // Impresiones históricas acumuladas (v_campaign_combined_metrics, inmune a consolidación y purga)
+    function getCampaignTotalImpressions(c) {
+      if (!c) return 0;
+      if (typeof c.impressionsTotal === 'number' && !isNaN(c.impressionsTotal)) {
+        return c.impressionsTotal;
+      }
+      const events = (typeof rawEvents !== 'undefined' && Array.isArray(rawEvents)) ? rawEvents : [];
+      let sum = 0;
+      for (let i = 0; i < events.length; i++) {
+        const e = events[i];
+        if ((e.campaign_id === c.id || e.campaign_id === c.title) && e.event_type === 'impression') {
           sum += (typeof getValidEventCount === 'function' ? getValidEventCount(e.event_count) : (Number(e.event_count) || 0));
         }
       }
@@ -4221,6 +4898,17 @@
         return 'expired';
       }
 
+      // Evaluar límite total global acumulado primero (tope definitivo hasta ampliar/desactivar)
+      const isTotalEnabled = Boolean(c.isTotalLimitEnabled || c.is_total_limit_enabled);
+      const totalLimit = Number(c.totalLimit !== undefined ? c.totalLimit : c.total_limit) || 0;
+      if (isTotalEnabled && totalLimit > 0) {
+        const totalImp = getCampaignTotalImpressions(c);
+        if (totalImp >= totalLimit) {
+          return 'total_quota_exhausted';
+        }
+      }
+
+      // Evaluar límite diario global (día calendario Argentina, reactiva automáticamente a las 00:00 AR)
       const isDailyEnabled = Boolean(c.isDailyLimitEnabled || c.is_daily_limit_enabled);
       const dailyLimit = Number(c.dailyLimit !== undefined ? c.dailyLimit : c.daily_limit) || 0;
       if (isDailyEnabled && dailyLimit > 0) {
@@ -4252,7 +4940,8 @@
         'paused': 'Pausada',
         'expired': 'Vencida (Vigencia finalizada)',
         'finished': 'Finalizada manualmente',
-        'quota_exhausted': 'Cupo diario agotado',
+        'quota_exhausted': 'Cupo diario agotado (reactiva 00:00 AR)',
+        'total_quota_exhausted': 'Cupo total agotado',
         'draft': 'Borrador'
       };
       return map[st] || st;
@@ -4263,7 +4952,8 @@
       const differsFromDb = normalizedDb && (
         (st === 'expired' && normalizedDb === 'active') ||
         (st === 'scheduled' && normalizedDb === 'active') ||
-        (st === 'quota_exhausted' && normalizedDb === 'active')
+        (st === 'quota_exhausted' && normalizedDb === 'active') ||
+        (st === 'total_quota_exhausted' && normalizedDb === 'active')
       );
       const dbHint = differsFromDb
         ? `<div style="font-size:10px; color:#94a3b8; margin-top:2px;">DB: ${normalizedDb}</div>`
@@ -4281,7 +4971,9 @@
         case 'finished':
           return '<span class="badge" style="background: rgba(239, 68, 68, 0.16); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.32);">🔴 Finalizada</span>';
         case 'quota_exhausted':
-          return '<span class="badge" style="background: rgba(168, 85, 247, 0.18); color: #d8b4fe; border: 1px solid rgba(168, 85, 247, 0.35);">🚫 Cupo agotado</span>' + dbHint;
+          return '<span class="badge" style="background: rgba(168, 85, 247, 0.18); color: #d8b4fe; border: 1px solid rgba(168, 85, 247, 0.35);">🚫 Cupo diario agotado</span>' + dbHint;
+        case 'total_quota_exhausted':
+          return '<span class="badge" style="background: rgba(236, 72, 153, 0.18); color: #f472b6; border: 1px solid rgba(236, 72, 153, 0.38);">🛑 Cupo total agotado</span>' + dbHint;
         case 'draft':
           return '<span class="badge badge-muted">📝 Borrador</span>';
         case 'deleted':
@@ -4301,11 +4993,29 @@
       const isDailyEnabled = Boolean(c && (c.isDailyLimitEnabled || c.is_daily_limit_enabled));
       const dailyLimit = Number(c && (c.dailyLimit !== undefined ? c.dailyLimit : c.daily_limit)) || 0;
       const impressionsToday = getCampaignTodayImpressions(c);
-      const quotaExhausted = isDailyEnabled && dailyLimit > 0 && impressionsToday >= dailyLimit;
+      const dailyRemaining = isDailyEnabled && dailyLimit > 0 ? Math.max(0, dailyLimit - impressionsToday) : null;
+      const dailyExhausted = isDailyEnabled && dailyLimit > 0 && impressionsToday >= dailyLimit;
+
+      const isTotalEnabled = Boolean(c && (c.isTotalLimitEnabled || c.is_total_limit_enabled));
+      const totalLimit = Number(c && (c.totalLimit !== undefined ? c.totalLimit : c.total_limit)) || 0;
+      const impressionsTotal = getCampaignTotalImpressions(c);
+      const totalRemaining = isTotalEnabled && totalLimit > 0 ? Math.max(0, totalLimit - impressionsTotal) : null;
+      const totalExhausted = isTotalEnabled && totalLimit > 0 && impressionsTotal >= totalLimit;
+
+      const quotaExhausted = dailyExhausted || totalExhausted;
+
+      const quotaParts = [];
+      if (isDailyEnabled && dailyLimit > 0) {
+        quotaParts.push(`Diario: ${impressionsToday.toLocaleString('es-AR')} / ${dailyLimit.toLocaleString('es-AR')} (restan ${dailyRemaining.toLocaleString('es-AR')}${dailyExhausted ? ' — Agotado hoy, reactiva 00:00 AR' : ''})`);
+      }
+      if (isTotalEnabled && totalLimit > 0) {
+        quotaParts.push(`Total: ${impressionsTotal.toLocaleString('es-AR')} / ${totalLimit.toLocaleString('es-AR')} (restan ${totalRemaining.toLocaleString('es-AR')}${totalExhausted ? ' — Cupo total agotado' : ''})`);
+      }
+      const quotaLabel = quotaParts.length > 0 ? quotaParts.join(' · ') : 'Sin límites activos (ilimitada)';
 
       const metrics = (typeof getCampaignMetrics === 'function' && c)
         ? getCampaignMetrics(c)
-        : { impressions: 0, opens: 0, whatsappClicks: 0, ctr: 0 };
+        : { impressions: impressionsTotal, opens: 0, whatsappClicks: 0, ctr: 0 };
 
       const reasons = [];
       if (effectiveStatus === 'finished') {
@@ -4318,8 +5028,10 @@
         reasons.push(`Aún no inició su vigencia efectiva (comienza el ${formatHumanDate(dates.effectiveStartYmd)}).`);
       } else if (effectiveStatus === 'expired') {
         reasons.push(`Su vigencia efectiva venció el ${formatHumanDate(dates.effectiveEndYmd)}. Aunque en Supabase siga "active", el cliente POS la descarta automáticamente.`);
+      } else if (effectiveStatus === 'total_quota_exhausted') {
+        reasons.push(`Alcanzó su cupo total global configurado (${impressionsTotal.toLocaleString('es-AR')}/${totalLimit.toLocaleString('es-AR')} impresiones). Para reactivar su entrega, ampliá el límite total o desactivalo (sin perder métricas históricas).`);
       } else if (effectiveStatus === 'quota_exhausted') {
-        reasons.push(`Alcanzó su cupo diario configurado hoy (${impressionsToday}/${dailyLimit} impresiones).`);
+        reasons.push(`Alcanzó su cupo diario configurado hoy (${impressionsToday.toLocaleString('es-AR')}/${dailyLimit.toLocaleString('es-AR')} impresiones). Se reactivará automáticamente a las 00:00 hs (Argentina).`);
       }
 
       return {
@@ -4332,13 +5044,19 @@
         dates,
         geo,
         quota: {
-          enabled: isDailyEnabled,
+          enabled: isDailyEnabled || isTotalEnabled,
+          dailyEnabled: isDailyEnabled,
           dailyLimit,
           impressionsToday,
+          dailyRemaining,
+          dailyExhausted,
+          totalEnabled: isTotalEnabled,
+          totalLimit,
+          impressionsTotal,
+          totalRemaining,
+          totalExhausted,
           exhausted: quotaExhausted,
-          label: isDailyEnabled && dailyLimit > 0
-            ? `Límite diario: ${impressionsToday} / ${dailyLimit} hoy${quotaExhausted ? ' (Agotado)' : ''}`
-            : 'Sin límite diario activo (ilimitada)'
+          label: quotaLabel
         },
         metrics
       };
@@ -4408,7 +5126,9 @@
 
       campaigns.forEach(c => {
         const st = computeCampaignStatus(c);
-        if (counts[st] !== undefined) {
+        if (st === 'total_quota_exhausted') {
+          counts.quota_exhausted++;
+        } else if (counts[st] !== undefined) {
           counts[st]++;
         }
       });
@@ -4441,14 +5161,19 @@
 
       const filtered = campaigns.filter(c => {
         const computedSt = computeCampaignStatus(c);
-        if (currentStatusFilter !== 'all' && computedSt !== currentStatusFilter) return false;
+        if (currentStatusFilter !== 'all') {
+          const matchesQuotaGroup = currentStatusFilter === 'quota_exhausted' && (computedSt === 'quota_exhausted' || computedSt === 'total_quota_exhausted');
+          if (!matchesQuotaGroup && computedSt !== currentStatusFilter) return false;
+        }
         
         const effGeo = resolveCampaignGeo(c);
         const cProv = effGeo.provinceCode || 'ALL';
         if (provFilter !== 'all' && cProv !== provFilter) return false;
 
         if (cityFilter !== 'all') {
-          const cCities = effGeo.cityCode ? [effGeo.cityCode] : ((c.targetCities && Array.isArray(c.targetCities)) ? c.targetCities : []);
+          const cCities = (Array.isArray(effGeo.cityCodes) && effGeo.cityCodes.length > 0)
+            ? effGeo.cityCodes
+            : (effGeo.cityCode ? [effGeo.cityCode] : ((c.targetCities && Array.isArray(c.targetCities)) ? c.targetCities : []));
           const matchesCity = cCities.length === 0 || cCities.includes('ALL') || cCities.includes(cityFilter);
           if (!matchesCity) return false;
         }
@@ -4499,7 +5224,7 @@
         const campaignCode = c._computedCode;
 
         const geoColor = geo.source === 'inferred' ? '#fbbf24' : '#a78bfa';
-        const geoTitle = (geo.inferenceReason ? geo.inferenceReason + ' ' : '') + 'Distribuidor: ' + geo.distributorGeo.label;
+        const geoTitle = (geo.fullCitiesLabel ? 'Localidades: ' + geo.fullCitiesLabel + ' · ' : '') + (geo.inferenceReason ? geo.inferenceReason + ' ' : '') + 'Distribuidor: ' + geo.distributorGeo.label;
 
         let statusActionItems = '';
         if (computedSt === 'finished') {
@@ -4985,7 +5710,7 @@
         citySelect.style.opacity = '1';
         citySelect.style.cursor = 'pointer';
 
-        const cities = ARGENTINA_GEO_CITIES[prov] || [];
+        const cities = typeof getCanonicalCitiesForProvince === 'function' ? getCanonicalCitiesForProvince(prov) : (ARGENTINA_GEO_CITIES[prov] || []);
         cities.forEach(c => {
           const opt = document.createElement('option');
           opt.value = c.code;
@@ -5127,16 +5852,89 @@
       window.print();
     }
 
+    let currentEditDateConflictSources = null;
+
+    function applyConflictDateChoice(source, triggerBtn) {
+      const normalizedSource = source === 'sql' ? 'sql' : (source === 'meta' ? 'meta' : null);
+      if (!normalizedSource) return false;
+
+      const btnMeta = document.getElementById('btn-conflict-load-meta');
+      const btnSql = document.getElementById('btn-conflict-load-sql');
+      const sourceBtn = triggerBtn || (normalizedSource === 'meta' ? btnMeta : btnSql);
+
+      let startYmd = '';
+      let endYmd = '';
+      let hasSourceData = false;
+
+      if (sourceBtn && sourceBtn.dataset && sourceBtn.dataset.startYmd !== undefined) {
+        startYmd = sourceBtn.dataset.startYmd || '';
+        endYmd = sourceBtn.dataset.endYmd || '';
+        hasSourceData = true;
+      } else if (currentEditDateConflictSources) {
+        if (normalizedSource === 'meta') {
+          startYmd = currentEditDateConflictSources.metaStartYmd || '';
+          endYmd = currentEditDateConflictSources.metaEndYmd || '';
+        } else {
+          startYmd = currentEditDateConflictSources.sqlStartYmd || '';
+          endYmd = currentEditDateConflictSources.sqlEndYmd || '';
+        }
+        hasSourceData = true;
+      }
+
+      if (!hasSourceData) return false;
+
+      const elStart = document.getElementById('form-start-date');
+      const elEnd = document.getElementById('form-end-date');
+      if (!elStart || !elEnd) return false;
+
+      elStart.value = startYmd;
+      elEnd.value = endYmd;
+      elStart.dispatchEvent(new Event('input', { bubbles: true }));
+      elStart.dispatchEvent(new Event('change', { bubbles: true }));
+      elEnd.dispatchEvent(new Event('input', { bubbles: true }));
+      elEnd.dispatchEvent(new Event('change', { bubbles: true }));
+
+      [elStart, elEnd].forEach(el => {
+        el.classList.remove('date-input-updated');
+        void el.offsetWidth;
+        el.classList.add('date-input-updated');
+        setTimeout(() => el.classList.remove('date-input-updated'), 1100);
+      });
+
+      if (btnMeta) {
+        btnMeta.classList.toggle('active-meta', normalizedSource === 'meta');
+        btnMeta.setAttribute('aria-pressed', normalizedSource === 'meta' ? 'true' : 'false');
+      }
+      if (btnSql) {
+        btnSql.classList.toggle('active-sql', normalizedSource === 'sql');
+        btnSql.setAttribute('aria-pressed', normalizedSource === 'sql' ? 'true' : 'false');
+      }
+
+      const feedbackEl = document.getElementById('form-date-conflict-feedback');
+      if (feedbackEl) {
+        const labelSource = normalizedSource === 'meta' ? 'B2B_META (POS)' : 'Supabase (DB)';
+        const startTxt = startYmd ? formatHumanDate(startYmd) : 'Sin fecha';
+        const endTxt = endYmd ? formatHumanDate(endYmd) : 'Sin vencimiento';
+        feedbackEl.style.display = 'block';
+        feedbackEl.style.background = normalizedSource === 'meta' ? 'rgba(14, 165, 233, 0.16)' : 'rgba(245, 158, 11, 0.16)';
+        feedbackEl.style.borderColor = normalizedSource === 'meta' ? 'rgba(56, 189, 248, 0.45)' : 'rgba(251, 191, 36, 0.45)';
+        feedbackEl.style.color = normalizedSource === 'meta' ? '#bae6fd' : '#fde68a';
+        feedbackEl.innerHTML = `✓ <strong>Fechas cargadas en el formulario (${labelSource}):</strong> ${startTxt} → ${endTxt}. Presioná <strong>Guardar Campaña</strong> para unificarlas.`;
+      }
+
+      if (typeof updatePreview === 'function') updatePreview();
+      return true;
+    }
+    window.applyConflictDateChoice = applyConflictDateChoice;
+
     // Modal Crear / Editar / Previsualización
     function openCreateModal() {
       document.getElementById('modal-form-title').innerText = 'Nueva Campaña B2B';
       document.getElementById('campaign-form').reset();
       document.getElementById('form-campaign-id').value = '';
-      document.getElementById('form-start-date').value = getLocalTodayString();
-      if (document.getElementById('form-target-province')) {
-        document.getElementById('form-target-province').value = 'ALL';
-      }
-      handleTargetProvinceChange('ALL');
+      document.getElementById('form-start-date').value = (typeof getArgentinaTodayString === 'function') ? getArgentinaTodayString() : getLocalTodayString();
+      currentEditDateConflictSources = null;
+      applyGeoFormState('national', 'ALL', []);
 
       const pubBox = document.getElementById('campaign-effective-publication-box');
       if (pubBox) { pubBox.style.display = 'none'; pubBox.innerHTML = ''; }
@@ -5146,6 +5944,16 @@
       if (dateNotice) { dateNotice.style.display = 'none'; dateNotice.innerHTML = ''; }
       const stNotice = document.getElementById('form-status-preserve-notice');
       if (stNotice) { stNotice.style.display = 'none'; stNotice.innerHTML = ''; }
+
+      const elDailyChk = document.getElementById('form-daily-limit-enabled');
+      const elDailyVal = document.getElementById('form-daily-limit');
+      const elTotalChk = document.getElementById('form-total-limit-enabled');
+      const elTotalVal = document.getElementById('form-total-limit');
+      if (elDailyChk) elDailyChk.checked = false;
+      if (elDailyVal) { elDailyVal.value = ''; elDailyVal.disabled = true; }
+      if (elTotalChk) elTotalChk.checked = false;
+      if (elTotalVal) { elTotalVal.value = ''; elTotalVal.disabled = true; }
+      handleQuotaInputsChange();
 
       document.getElementById('campaign-modal').classList.remove('hidden');
       updatePreview();
@@ -5168,7 +5976,7 @@
       document.getElementById('form-regular').value = c.regularPrice || '';
       document.getElementById('form-image').value = c.imageUrl || '';
       document.getElementById('form-start-date').value = dates.effectiveStartYmd || '';
-      document.getElementById('form-end-date').value = dates.effectiveEndYmd || '';
+      document.getElementById('form-end-date').value = dates.hasExplicitNoEnd ? '' : (dates.effectiveEndYmd || '');
       document.getElementById('form-min-purchase').value = c.minPurchase || '';
       document.getElementById('form-min-purchase-type').value = c.minPurchaseType || '$';
       document.getElementById('form-conditions').value = c.conditions || '';
@@ -5176,11 +5984,16 @@
       document.getElementById('form-desc').value = c.description || '';
 
       const prov = geo.provinceCode || 'ALL';
-      if (document.getElementById('form-target-province')) {
-        document.getElementById('form-target-province').value = prov;
+      const existingCityCodes = Array.isArray(geo.cityCodes) && geo.cityCodes.length > 0
+        ? geo.cityCodes
+        : (geo.cityCode ? [geo.cityCode] : []);
+      if (prov === 'ALL') {
+        applyGeoFormState('national', 'ALL', []);
+      } else if (existingCityCodes.length > 0) {
+        applyGeoFormState('cities', prov, existingCityCodes);
+      } else {
+        applyGeoFormState('province', prov, []);
       }
-      const cityVal = geo.cityCode || 'ALL';
-      handleTargetProvinceChange(cityVal);
 
       const geoNotice = document.getElementById('form-geo-inferred-notice');
       if (geoNotice) {
@@ -5193,10 +6006,59 @@
         }
       }
 
+      currentEditDateConflictSources = dates.hasDateConflict ? {
+        metaStartYmd: dates.metaStartYmd || dates.effectiveStartYmd || '',
+        metaEndYmd: dates.hasExplicitNoEnd ? '' : (dates.metaEndYmd || ''),
+        sqlStartYmd: dates.sqlStartYmd || '',
+        sqlEndYmd: dates.sqlEndYmd || ''
+      } : null;
+
       const dateNotice = document.getElementById('form-date-conflict-notice');
       if (dateNotice) {
         if (dates.hasDateConflict) {
-          dateNotice.innerHTML = `⚠️ <strong>Fechas contradictorias detectadas:</strong> ${dates.conflictDetail}. Se cargaron las fechas efectivas del POS; al guardar se sincronizarán en Supabase y B2B_META.`;
+          const esc = typeof escapeHtml === 'function' ? escapeHtml : (s => String(s || '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])));
+          const fmtOrNone = (ymd) => ymd ? formatHumanDate(ymd) : 'Sin vencimiento';
+          const fmtStartOrNone = (ymd) => ymd ? formatHumanDate(ymd) : 'Sin fecha';
+          const sqlRange = `${fmtStartOrNone(dates.sqlStartYmd)} → ${fmtOrNone(dates.sqlEndYmd)}`;
+          const metaRange = `${fmtStartOrNone(dates.metaStartYmd || dates.effectiveStartYmd)} → ${dates.hasExplicitNoEnd ? 'Sin vencimiento (null)' : fmtOrNone(dates.metaEndYmd)}`;
+          const metaStartAttr = esc(currentEditDateConflictSources.metaStartYmd || '');
+          const metaEndAttr = esc(currentEditDateConflictSources.metaEndYmd || '');
+          const sqlStartAttr = esc(currentEditDateConflictSources.sqlStartYmd || '');
+          const sqlEndAttr = esc(currentEditDateConflictSources.sqlEndYmd || '');
+          dateNotice.innerHTML = `
+            <div style="margin-bottom: 6px;">⚠️ <strong>Fechas difieren (DB vs POS):</strong> ${esc(dates.conflictDetail)}.</div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; font-size: 11px;">
+              <div id="conflict-origin-sql" style="background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(248, 113, 113, 0.3); border-radius: 6px; padding: 6px 8px; color: #fecaca;">
+                <div style="font-weight: 700; color: #fca5a5;">Supabase (DB):</div>
+                <div>${esc(sqlRange)}</div>
+              </div>
+              <div id="conflict-origin-meta" style="background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 6px; padding: 6px 8px; color: #e0f2fe;">
+                <div style="font-weight: 700; color: #7dd3fc;">B2B_META (POS):</div>
+                <div>${esc(metaRange)}</div>
+              </div>
+            </div>
+            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+              <button type="button" id="btn-conflict-load-meta" class="geo-cities-mini-btn date-conflict-btn active-meta" aria-pressed="true" data-conflict-source="meta" data-start-ymd="${metaStartAttr}" data-end-ymd="${metaEndAttr}">Cargar fechas B2B_META (POS)</button>
+              <button type="button" id="btn-conflict-load-sql" class="geo-cities-mini-btn date-conflict-btn" aria-pressed="false" data-conflict-source="sql" data-start-ymd="${sqlStartAttr}" data-end-ymd="${sqlEndAttr}">Cargar fechas Supabase (DB)</button>
+              <span style="color: #cbd5e1; font-size: 10.5px;">No se modifica nada hasta presionar <strong>Guardar Campaña</strong>.</span>
+            </div>
+            <div id="form-date-conflict-feedback" style="display:none; margin-top: 8px; padding: 6px 9px; border-radius: 6px; border: 1px solid transparent; font-size: 11px; line-height: 1.4;"></div>`;
+          const btnMeta = dateNotice.querySelector('#btn-conflict-load-meta');
+          const btnSql = dateNotice.querySelector('#btn-conflict-load-sql');
+          if (btnMeta) {
+            btnMeta.addEventListener('click', (ev) => {
+              ev.preventDefault();
+              ev.stopPropagation();
+              applyConflictDateChoice('meta', btnMeta);
+            });
+          }
+          if (btnSql) {
+            btnSql.addEventListener('click', (ev) => {
+              ev.preventDefault();
+              ev.stopPropagation();
+              applyConflictDateChoice('sql', btnSql);
+            });
+          }
           dateNotice.style.display = 'block';
         } else {
           dateNotice.style.display = 'none';
@@ -5215,6 +6077,27 @@
         }
       }
 
+      const elDailyChk = document.getElementById('form-daily-limit-enabled');
+      const elDailyVal = document.getElementById('form-daily-limit');
+      const elTotalChk = document.getElementById('form-total-limit-enabled');
+      const elTotalVal = document.getElementById('form-total-limit');
+      const dEnabled = Boolean(c.isDailyLimitEnabled || c.is_daily_limit_enabled);
+      const dLim = (c.dailyLimit !== undefined && c.dailyLimit !== null) ? c.dailyLimit : (c.daily_limit !== undefined ? c.daily_limit : null);
+      const tEnabled = Boolean(c.isTotalLimitEnabled || c.is_total_limit_enabled);
+      const tLim = (c.totalLimit !== undefined && c.totalLimit !== null) ? c.totalLimit : (c.total_limit !== undefined ? c.total_limit : null);
+
+      if (elDailyChk) elDailyChk.checked = dEnabled;
+      if (elDailyVal) {
+        elDailyVal.value = dEnabled && dLim ? dLim : (dLim && dEnabled ? dLim : '');
+        elDailyVal.disabled = !dEnabled;
+      }
+      if (elTotalChk) elTotalChk.checked = tEnabled;
+      if (elTotalVal) {
+        elTotalVal.value = tLim ? tLim : '';
+        elTotalVal.disabled = !tEnabled;
+      }
+      handleQuotaInputsChange();
+
       const pubBox = document.getElementById('campaign-effective-publication-box');
       if (pubBox) {
         pubBox.innerHTML = renderEffectivePublicationCard(c);
@@ -5223,6 +6106,71 @@
 
       document.getElementById('campaign-modal').classList.remove('hidden');
       updatePreview();
+    }
+
+    function handleQuotaInputsChange() {
+      const elDailyChk = document.getElementById('form-daily-limit-enabled');
+      const elDailyVal = document.getElementById('form-daily-limit');
+      const elTotalChk = document.getElementById('form-total-limit-enabled');
+      const elTotalVal = document.getElementById('form-total-limit');
+      const summaryEl = document.getElementById('form-quota-live-summary');
+      const warnEl = document.getElementById('form-quota-warning');
+
+      const dOn = Boolean(elDailyChk && elDailyChk.checked);
+      const tOn = Boolean(elTotalChk && elTotalChk.checked);
+      if (elDailyVal) {
+        elDailyVal.disabled = !dOn;
+        elDailyVal.required = dOn;
+      }
+      if (elTotalVal) {
+        elTotalVal.disabled = !tOn;
+        elTotalVal.required = tOn;
+      }
+
+      const dNum = dOn ? Number(elDailyVal?.value) : 0;
+      const tNum = tOn ? Number(elTotalVal?.value) : 0;
+
+      const editId = document.getElementById('form-campaign-id')?.value || '';
+      const existing = editId ? campaigns.find(x => x.id === editId) : null;
+      const impToday = existing ? getCampaignTodayImpressions(existing) : 0;
+      const impTotal = existing ? getCampaignTotalImpressions(existing) : 0;
+
+      if (summaryEl) {
+        const lines = [];
+        if (dOn) {
+          const validD = Number.isInteger(dNum) && dNum > 0;
+          const remD = validD ? Math.max(0, dNum - impToday) : '—';
+          const exhaustedD = validD && impToday >= dNum;
+          lines.push(`📅 <strong>Límite diario (hora AR):</strong> consumidas hoy <b>${impToday.toLocaleString('es-AR')}</b> · restantes <b>${typeof remD === 'number' ? remD.toLocaleString('es-AR') : remD}</b>${exhaustedD ? ' · <span style="color:#d8b4fe; font-weight:700;">🚫 Cupo diario agotado (reactiva 00:00 AR)</span>' : ''}`);
+        }
+        if (tOn) {
+          const validT = Number.isInteger(tNum) && tNum > 0;
+          const remT = validT ? Math.max(0, tNum - impTotal) : '—';
+          const exhaustedT = validT && impTotal >= tNum;
+          lines.push(`📊 <strong>Límite total acumulado:</strong> consumidas <b>${impTotal.toLocaleString('es-AR')}</b> · restantes <b>${typeof remT === 'number' ? remT.toLocaleString('es-AR') : remT}</b>${exhaustedT ? ' · <span style="color:#f472b6; font-weight:700;">🛑 Cupo total agotado</span>' : ''}`);
+        }
+        if (lines.length === 0) {
+          lines.push(`✨ <strong>Sin límites activos:</strong> rotará sin tope de impresiones dentro de su vigencia. (Histórico actual: <b>${impTotal.toLocaleString('es-AR')}</b> impresiones totales · <b>${impToday.toLocaleString('es-AR')}</b> hoy).`);
+        }
+        summaryEl.innerHTML = lines.join('<br>');
+      }
+
+      if (warnEl) {
+        const warns = [];
+        if (dOn && tOn && dNum > 0 && tNum > 0 && tNum < dNum) {
+          warns.push('El límite total es menor que el límite diario: la campaña se detendrá al alcanzar el límite total.');
+        }
+        if (tOn && tNum > 0 && impTotal >= tNum) {
+          warns.push(`Esta campaña ya tiene ${impTotal.toLocaleString('es-AR')} impresiones acumuladas: con el tope total de ${tNum.toLocaleString('es-AR')} quedará en estado "Cupo total agotado" de inmediato.`);
+        }
+        if (warns.length > 0) {
+          warnEl.innerHTML = '⚠️ ' + warns.join(' ');
+          warnEl.style.display = 'block';
+        } else {
+          warnEl.style.display = 'none';
+          warnEl.innerHTML = '';
+        }
+      }
     }
 
     function viewCampaignDetail(campaignId) {
@@ -5253,29 +6201,28 @@
       document.getElementById('prev-price').innerText = price > 0 ? '$' + price.toLocaleString('es-AR') : '$0';
 
       const targetProv = document.getElementById('form-target-province')?.value || 'ALL';
-      const targetCity = document.getElementById('form-target-city')?.value || 'ALL';
       const prevGeo = document.getElementById('prev-geo');
       if (prevGeo) {
-        const geoLabels = {
-          'ALL': '🌐 NACIONAL',
-          'AR-X': '📍 CÓRDOBA',
-          'AR-D': '📍 SAN LUIS',
-          'AR-B': '📍 BS. AS.',
-          'AR-C': '📍 CABA',
-          'AR-M': '📍 MENDOZA',
-          'AR-S': '📍 SANTA FE',
-          'AR-T': '📍 TUCUMÁN'
-        };
-        let label = geoLabels[targetProv] || (targetProv === 'ALL' ? '🌐 NACIONAL' : `📍 ${targetProv}`);
-        if (targetProv !== 'ALL' && targetCity !== 'ALL') {
-          let cityName = targetCity;
-          if (ARGENTINA_GEO_CITIES && ARGENTINA_GEO_CITIES[targetProv]) {
-            const found = ARGENTINA_GEO_CITIES[targetProv].find(it => it.code === targetCity);
-            if (found) cityName = found.name;
+        if (currentGeoMode === 'national' || targetProv === 'ALL') {
+          prevGeo.innerText = '🌐 NACIONAL';
+        } else if (!targetProv) {
+          prevGeo.innerText = '📍 SIN PROVINCIA';
+        } else {
+          const provShort = (ARGENTINA_GEO_PROVINCE_NAMES[targetProv] || targetProv).toUpperCase();
+          let label = `📍 ${provShort}`;
+          if (currentGeoMode === 'cities') {
+            if (selectedTargetCities.length === 1) {
+              label += ` · ${resolveCityDisplayName(targetProv, selectedTargetCities[0])}`;
+            } else if (selectedTargetCities.length === 2) {
+              label += ` · ${resolveCityDisplayName(targetProv, selectedTargetCities[0])}, ${resolveCityDisplayName(targetProv, selectedTargetCities[1])}`;
+            } else if (selectedTargetCities.length > 2) {
+              label += ` · ${selectedTargetCities.length} localidades`;
+            } else {
+              label += ' · (sin localidades)';
+            }
           }
-          label += ` · ${cityName}`;
+          prevGeo.innerText = label;
         }
-        prevGeo.innerText = label;
       }
       
       const elRegular = document.getElementById('prev-regular');
@@ -5288,6 +6235,21 @@
         document.getElementById('prev-min-val').innerText = (minPurchaseType === '$' ? '$' : '') + minPurchase.toLocaleString('es-AR') + (minPurchaseType === 'U.' ? ' U.' : '');
       } else {
         minBox.style.display = 'none';
+      }
+
+      const prevVigencia = document.getElementById('prev-vigencia');
+      if (prevVigencia) {
+        const sDate = document.getElementById('form-start-date')?.value || '';
+        const eDate = document.getElementById('form-end-date')?.value || '';
+        let vigText = 'Permanente';
+        if (sDate && eDate) {
+          vigText = `${formatHumanDate(sDate)} → ${formatHumanDate(eDate)}`;
+        } else if (sDate && !eDate) {
+          vigText = `Desde ${formatHumanDate(sDate)} (sin vencimiento)`;
+        } else if (!sDate && eDate) {
+          vigText = `Hasta ${formatHumanDate(eDate)}`;
+        }
+        prevVigencia.innerText = `Vigencia: ${vigText}`;
       }
 
       const disc = calculateDiscountMath(price, regularPrice);
@@ -5326,17 +6288,64 @@
       const price = Number(document.getElementById('form-price').value) || 0;
       const regularPrice = Number(document.getElementById('form-regular').value) || 0;
       const whatsappNumber = document.getElementById('form-whatsapp').value.trim();
-      const startDate = document.getElementById('form-start-date').value || null;
-      const endDate = document.getElementById('form-end-date').value || null;
+      const rawStartInput = document.getElementById('form-start-date').value?.trim() || '';
+      const rawEndInput = document.getElementById('form-end-date').value?.trim() || '';
+      const startDate = rawStartInput ? toLocalYmd(rawStartInput) : null;
+      const endDate = rawEndInput ? toLocalYmd(rawEndInput) : null;
       const minPurchase = Number(document.getElementById('form-min-purchase').value) || null;
       const minPurchaseType = document.getElementById('form-min-purchase-type').value || '$';
       const conditions = document.getElementById('form-conditions').value.trim() || null;
       const imageUrl = document.getElementById('form-image').value.trim() || null;
       const description = document.getElementById('form-desc').value.trim() || null;
-      const targetProvince = document.getElementById('form-target-province')?.value || 'ALL';
-      const targetProvinces = (targetProvince === 'ALL') ? ['ALL'] : [targetProvince];
-      const targetCity = document.getElementById('form-target-city')?.value || 'ALL';
-      const targetCities = (targetProvince === 'ALL' || targetCity === 'ALL') ? null : [targetCity];
+      const targetProvince = document.getElementById('form-target-province')?.value || '';
+      let targetProvinces = ['ALL'];
+      let targetCities = null;
+
+      if (currentGeoMode === 'national') {
+        targetProvinces = ['ALL'];
+        targetCities = null;
+        showGeoValidationError('');
+      } else {
+        if (!targetProvince || targetProvince === 'ALL') {
+          const msg = 'Debés seleccionar una provincia para esta modalidad de cobertura.';
+          showGeoValidationError(msg);
+          alert('Error: ' + msg);
+          return;
+        }
+        targetProvinces = [targetProvince];
+
+        if (currentGeoMode === 'province') {
+          targetCities = null;
+          showGeoValidationError('');
+        } else if (currentGeoMode === 'cities') {
+          const cleanCities = sanitizeTargetCitiesForProvince(targetProvince, selectedTargetCities);
+          if (cleanCities.length === 0) {
+            const msg = 'Seleccionaste "Localidades específicas" pero no hay ninguna localidad marcada. Elegí al menos una localidad o cambiá a "Toda una provincia".';
+            showGeoValidationError(msg);
+            alert('Error: ' + msg);
+            return;
+          }
+          targetCities = cleanCities;
+          showGeoValidationError('');
+        }
+      }
+
+      const isDailyLimitEnabled = Boolean(document.getElementById('form-daily-limit-enabled')?.checked);
+      const rawDailyLimit = document.getElementById('form-daily-limit')?.value?.trim() || '';
+      const parsedDailyLimit = rawDailyLimit !== '' ? Number(rawDailyLimit) : null;
+
+      const isTotalLimitEnabled = Boolean(document.getElementById('form-total-limit-enabled')?.checked);
+      const rawTotalLimit = document.getElementById('form-total-limit')?.value?.trim() || '';
+      const parsedTotalLimit = rawTotalLimit !== '' ? Number(rawTotalLimit) : null;
+
+      if (isDailyLimitEnabled && (!Number.isInteger(parsedDailyLimit) || parsedDailyLimit <= 0)) {
+        alert('Error: Si activás el límite diario, debés indicar una cantidad entera positiva mayor a 0.');
+        return;
+      }
+      if (isTotalLimitEnabled && (!Number.isInteger(parsedTotalLimit) || parsedTotalLimit <= 0)) {
+        alert('Error: Si activás el límite total, debés indicar una cantidad entera positiva mayor a 0.');
+        return;
+      }
 
       if (regularPrice > 0 && price >= regularPrice) {
         alert('Error: El precio de oferta debe ser estrictamente menor al precio regular.');
@@ -5382,6 +6391,10 @@
         metaTargetProvinces: targetProvinces,
         targetCities,
         hasExplicitGeo: true,
+        isDailyLimitEnabled,
+        dailyLimit: isDailyLimitEnabled ? parsedDailyLimit : (existingCampaign && existingCampaign.dailyLimit > 0 ? existingCampaign.dailyLimit : null),
+        isTotalLimitEnabled,
+        totalLimit: isTotalLimitEnabled ? parsedTotalLimit : (existingCampaign && existingCampaign.totalLimit > 0 ? existingCampaign.totalLimit : null),
         status: preservedStatus,
         deleted: preservedStatus === 'deleted'
       };
@@ -5414,11 +6427,22 @@
       closeModal();
     }
 
-    // Duplicar como Borrador
+    // Duplicar como Borrador (normalizando fechas SQL y B2B_META en formato YYYY-MM-DD Argentina)
     async function duplicateCampaign(id) {
       document.querySelectorAll('.dropdown.open').forEach(d => d.classList.remove('open', 'dropup'));
       const source = campaigns.find(c => c.id === id);
       if (!source) return;
+
+      const dates = resolveCampaignDates(source);
+      const geo = resolveCampaignGeo(source);
+      const normStart = dates.effectiveStartYmd || null;
+      const normEnd = dates.hasExplicitNoEnd ? null : (dates.effectiveEndYmd || null);
+      const sqlStartIso = normStart ? buildLocalIsoBoundary(normStart, false) : null;
+      const sqlEndIso = normEnd ? buildLocalIsoBoundary(normEnd, true) : null;
+      const dupTargetProvinces = geo.provinceCode === 'ALL' ? ['ALL'] : [geo.provinceCode];
+      const dupTargetCities = (geo.provinceCode !== 'ALL' && Array.isArray(geo.cityCodes) && geo.cityCodes.length > 0)
+        ? [...geo.cityCodes]
+        : null;
 
       const newId = 'camp-copy-' + Date.now();
       const duplicate = {
@@ -5426,10 +6450,30 @@
         id: newId,
         title: `${source.title} (Copia)`,
         status: 'draft',
+        deleted: false,
+        startDate: normStart,
+        endDate: normEnd,
+        metaStartDate: normStart,
+        metaEndDate: normEnd,
+        sqlStartDate: sqlStartIso,
+        sqlEndDate: sqlEndIso,
+        targetProvinces: dupTargetProvinces,
+        metaTargetProvinces: dupTargetProvinces,
+        targetCities: dupTargetCities,
+        hasExplicitGeo: true,
         impressions: 0,
         opens: 0,
         whatsappClicks: 0
       };
+      duplicate.rawDescription = embedB2BMetadata(duplicate.description, {
+        minPurchase: duplicate.minPurchase,
+        minPurchaseType: duplicate.minPurchaseType,
+        conditions: duplicate.conditions,
+        startDate: duplicate.startDate,
+        endDate: duplicate.endDate,
+        targetProvinces: duplicate.targetProvinces,
+        targetCities: duplicate.targetCities
+      });
 
       campaigns.unshift(duplicate);
       saveToStorage();
@@ -5484,10 +6528,9 @@
         return false;
       }
 
-      const todayYmd = getLocalTodayString();
-      const plus30 = new Date();
-      plus30.setDate(plus30.getDate() + 30);
-      const next30Ymd = toLocalYmd(plus30);
+      const todayYmd = (typeof getArgentinaTodayString === 'function') ? getArgentinaTodayString() : getLocalTodayString();
+      const [ry, rm, rd] = todayYmd.split('-').map(Number);
+      const next30Ymd = new Date(Date.UTC(ry, rm - 1, rd + 30, 12, 0, 0)).toISOString().slice(0, 10);
       const isDateExpired = !isNaN(pub.dates.endMs) && pub.dates.endMs < Date.now();
 
       const lines = [
@@ -5601,6 +6644,10 @@
           if (data.distributor_id !== undefined) fullPayload.distributor_id = data.distributor_id || null;
           if (data.startDate !== undefined) fullPayload.start_date = data.startDate ? buildLocalIsoBoundary(data.startDate, false) : null;
           if (data.endDate !== undefined) fullPayload.end_date = data.endDate ? buildLocalIsoBoundary(data.endDate, true) : null;
+          if (data.isDailyLimitEnabled !== undefined) fullPayload.is_daily_limit_enabled = Boolean(data.isDailyLimitEnabled);
+          if (data.dailyLimit !== undefined) fullPayload.daily_limit = data.dailyLimit !== null ? Number(data.dailyLimit) : null;
+          if (data.isTotalLimitEnabled !== undefined) fullPayload.is_total_limit_enabled = Boolean(data.isTotalLimitEnabled);
+          if (data.totalLimit !== undefined) fullPayload.total_limit = data.totalLimit !== null ? Number(data.totalLimit) : null;
         } else {
           if (data.status !== undefined) fullPayload.status = data.status;
           if (data.startDate !== undefined) fullPayload.start_date = data.startDate ? buildLocalIsoBoundary(data.startDate, false) : null;
@@ -5634,10 +6681,15 @@
           return;
         }
 
-        // Reintento defensivo conservando start_date/end_date y sin columnas opcionales
-        console.warn('Reintentando con columnas base de Supabase...');
+        // Reintento defensivo estricto: jamás eliminar start_date, end_date ni description (B2B_META)
+        console.warn('Reintentando con columnas base de Supabase (preservando fechas SQL y B2B_META)...');
         const basePayload = { ...fullPayload };
         delete basePayload.distributor_id;
+        if (!isPartialPatch) {
+          if (data.startDate !== undefined) basePayload.start_date = data.startDate ? buildLocalIsoBoundary(data.startDate, false) : null;
+          if (data.endDate !== undefined) basePayload.end_date = data.endDate ? buildLocalIsoBoundary(data.endDate, true) : null;
+          if (fullPayload.description !== undefined) basePayload.description = fullPayload.description;
+        }
 
         const retryRes = await fetch(endpoint, {
           method,
@@ -5701,8 +6753,8 @@
             campaigns = raw.map(c => {
               const { cleanDescription, meta } = extractB2BMetadata(c.description);
               const hasExplicitGeo = Array.isArray(meta.targetProvinces) && meta.targetProvinces.length > 0;
-              const effStart = (meta && meta.startDate) ? meta.startDate : (c.start_date || null);
-              const effEnd = (meta && meta.endDate) ? meta.endDate : (c.end_date || null);
+              const effStart = (meta && meta.startDate !== undefined && meta.startDate !== null && meta.startDate !== '') ? meta.startDate : (c.start_date || null);
+              const effEnd = (meta && meta.endDate !== undefined) ? meta.endDate : (c.end_date || null);
               return {
                 id: c.id,
                 distributor_id: c.distributor_id || null,
@@ -5731,6 +6783,8 @@
                 hasExplicitGeo,
                 dailyLimit: c.daily_limit !== undefined ? c.daily_limit : null,
                 isDailyLimitEnabled: Boolean(c.is_daily_limit_enabled),
+                totalLimit: c.total_limit !== undefined ? c.total_limit : null,
+                isTotalLimitEnabled: Boolean(c.is_total_limit_enabled),
                 priority: c.priority || 10,
                 status: c.status || 'active',
                 deleted: c.deleted || false
