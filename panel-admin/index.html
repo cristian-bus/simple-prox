@@ -2004,6 +2004,230 @@
       box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.32) !important;
       transition: border-color 0.2s ease, box-shadow 0.2s ease;
     }
+    /* === ACTIVACIONES Y LICENCIAS (FASE 1 AISLADA) === */
+    .act-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .act-kpi-card {
+      background: rgba(30, 41, 59, 0.72);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .act-kpi-card .act-kpi-label {
+      font-size: 12px;
+      color: #94a3b8;
+      font-weight: 600;
+      display: block;
+      margin-bottom: 4px;
+    }
+    .act-kpi-card .act-kpi-val {
+      font-size: 24px;
+      font-weight: 800;
+      color: #f8fafc;
+      line-height: 1.1;
+    }
+    .act-form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .act-form-grid .act-full {
+      grid-column: 1 / -1;
+    }
+    .act-generated-box {
+      margin-top: 16px;
+      padding: 16px 18px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(14, 165, 233, 0.12));
+      border: 1px solid rgba(52, 211, 153, 0.45);
+    }
+    .act-code-display {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: 1.4px;
+      color: #ecfdf5;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(52, 211, 153, 0.4);
+      border-radius: 10px;
+      padding: 12px 14px;
+      text-align: center;
+      word-break: break-all;
+      user-select: all;
+      margin: 10px 0 12px 0;
+    }
+    .act-filters-bar {
+      display: grid;
+      grid-template-columns: minmax(180px, 1.5fr) minmax(135px, 0.9fr) minmax(135px, 0.9fr) minmax(145px, 0.9fr) minmax(145px, 0.9fr);
+      gap: 10px;
+      margin-bottom: 14px;
+      align-items: end;
+    }
+    .act-filter-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+    .act-filter-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: #94a3b8;
+      line-height: 1.2;
+    }
+    .btn-whatsapp-send {
+      background: #16a34a;
+      border: 1px solid rgba(74, 222, 128, 0.45);
+      color: #ffffff;
+    }
+    .btn-whatsapp-send:hover:not(:disabled) {
+      background: #15803d;
+    }
+    .btn-whatsapp-send:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+    #view-activations .table-container {
+      overflow-x: auto;
+      position: relative;
+    }
+    #view-activations .act-history-table {
+      width: 100%;
+      min-width: 860px;
+      border-collapse: separate;
+      border-spacing: 0;
+    }
+    #view-activations .act-history-table th,
+    #view-activations .act-history-table td {
+      padding: 9px 7px;
+      vertical-align: top;
+      box-sizing: border-box;
+      font-size: 11.5px;
+    }
+    #view-activations .act-history-table th {
+      white-space: nowrap;
+      font-size: 10.5px;
+      background: #0f172a;
+      position: relative;
+      z-index: 1;
+    }
+    #view-activations .act-history-table .act-col-inst {
+      min-width: 115px;
+      max-width: 145px;
+      padding-right: 10px;
+      word-break: break-all;
+    }
+    #view-activations .act-history-table .act-col-admin {
+      min-width: 105px;
+      max-width: 130px;
+      padding-right: 10px;
+      word-break: break-all;
+    }
+    #view-activations .act-history-table th.cell-actions-sticky,
+    #view-activations .act-history-table td.cell-actions-sticky {
+      width: 98px;
+      min-width: 98px;
+      z-index: 4 !important;
+      background: #0f172a !important;
+      border-left: 1px solid rgba(148, 163, 184, 0.22);
+    }
+    .act-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .act-badge-pending { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.35); }
+    .act-badge-consumed { background: rgba(34, 197, 94, 0.16); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.35); }
+    .act-badge-expired { background: rgba(245, 158, 11, 0.16); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.35); }
+    .act-badge-cancelled { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); }
+    .act-mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11.5px;
+    }
+    .act-mobile-toggle {
+      display: none;
+    }
+    @media (max-width: 1100px) {
+      .act-filters-bar {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    @media (max-width: 768px) {
+      body {
+        flex-direction: column;
+        height: auto;
+        min-height: 100vh;
+        overflow-x: hidden;
+      }
+      aside.sidebar {
+        width: 100% !important;
+        min-width: 100% !important;
+        height: auto !important;
+        position: relative !important;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+        padding: 10px 12px !important;
+      }
+      aside.sidebar .nav-menu {
+        display: flex;
+        flex-direction: row !important;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        gap: 6px;
+        padding-bottom: 4px;
+      }
+      aside.sidebar .nav-btn {
+        white-space: nowrap;
+        flex: 0 0 auto;
+        padding: 8px 10px !important;
+        font-size: 12px !important;
+      }
+      aside.sidebar .sidebar-footer,
+      aside.sidebar .sidebar-toggle-btn {
+        display: none !important;
+      }
+      main {
+        width: 100% !important;
+        max-width: 100vw !important;
+        padding: 14px 12px !important;
+        overflow-x: hidden !important;
+      }
+      .kpi-grid,
+      .act-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+      }
+      .act-form-grid,
+      .act-filters-bar {
+        grid-template-columns: 1fr !important;
+      }
+      .act-code-display {
+        font-size: 15px;
+        letter-spacing: 0.8px;
+      }
+      #view-activations .table-container {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+      }
+      #view-activations .cell-actions-sticky {
+        position: static !important;
+        box-shadow: none !important;
+        background: transparent !important;
+      }
+    }
     .geo-cities-chips {
       display: flex;
       flex-wrap: wrap;
@@ -2169,6 +2393,11 @@
       <button class="nav-btn" onclick="switchTab('finance')" data-tooltip="Cobros y Finanzas" title="Cobros y Finanzas">
         <i data-lucide="receipt"></i>
         <span>Cobros y Finanzas</span>
+      </button>
+
+      <button class="nav-btn" id="nav-btn-activations" onclick="switchTab('activations')" data-tooltip="Activaciones y Licencias" title="Activaciones y Licencias">
+        <i data-lucide="key-round"></i>
+        <span>Activaciones y Licencias</span>
       </button>
 
       <button class="nav-btn" onclick="switchTab('settings')" data-tooltip="Configuración API" title="Configuración API">
@@ -2910,6 +3139,232 @@
           </div>
         </div>
 
+      </div>
+
+
+      <!-- VISTA TAB: ACTIVACIONES Y LICENCIAS (PLAN BÁSICO) -->
+      <div id="view-activations" class="tab-view hidden">
+        <!-- Contadores de estado -->
+        <div class="act-kpi-grid">
+          <div class="act-kpi-card">
+            <div>
+              <span class="act-kpi-label">Códigos Pendientes</span>
+              <span class="act-kpi-val" id="act-kpi-pending" style="color: #7dd3fc;">0</span>
+            </div>
+            <div class="kpi-icon" style="background: rgba(56, 189, 248, 0.14); color: #38bdf8;">
+              <i data-lucide="clock"></i>
+            </div>
+          </div>
+          <div class="act-kpi-card">
+            <div>
+              <span class="act-kpi-label">Códigos Utilizados</span>
+              <span class="act-kpi-val" id="act-kpi-consumed" style="color: #86efac;">0</span>
+            </div>
+            <div class="kpi-icon" style="background: rgba(34, 197, 94, 0.14); color: #22c55e;">
+              <i data-lucide="check-circle-2"></i>
+            </div>
+          </div>
+          <div class="act-kpi-card">
+            <div>
+              <span class="act-kpi-label">Códigos Vencidos</span>
+              <span class="act-kpi-val" id="act-kpi-expired" style="color: #fcd34d;">0</span>
+            </div>
+            <div class="kpi-icon" style="background: rgba(245, 158, 11, 0.14); color: #f59e0b;">
+              <i data-lucide="timer-off"></i>
+            </div>
+          </div>
+          <div class="act-kpi-card">
+            <div>
+              <span class="act-kpi-label">Códigos Cancelados</span>
+              <span class="act-kpi-val" id="act-kpi-cancelled" style="color: #fca5a5;">0</span>
+            </div>
+            <div class="kpi-icon" style="background: rgba(239, 68, 68, 0.14); color: #ef4444;">
+              <i data-lucide="ban"></i>
+            </div>
+          </div>
+        </div>
+
+        <!-- Generador de código individual -->
+        <div class="card" style="margin-bottom: 18px;">
+          <div class="card-header" style="flex-wrap: wrap; gap: 10px;">
+            <div>
+              <h2 class="card-title" style="margin: 0;">Generar Código Individual de Activación</h2>
+              <p style="margin: 4px 0 0 0; font-size: 12px; color: #94a3b8;">
+                Código criptográfico de un solo uso (100 bits) compatible con Simple ProX v1.3.13. Se almacena únicamente su hash SHA-256.
+              </p>
+            </div>
+            <span class="act-badge act-badge-consumed">🔒 Plan Básico (fijo)</span>
+          </div>
+
+          <form id="activation-code-form" onsubmit="handleGenerateActivationCode(event)">
+            <div class="act-form-grid">
+              <div class="form-group" style="margin-bottom: 0;">
+                <label>Nombre del Comercio *</label>
+                <input type="text" id="act-store-name" class="form-control" maxlength="120" required placeholder="ej. Kiosco El Sol">
+              </div>
+
+              <div class="form-group" style="margin-bottom: 0;">
+                <label>WhatsApp del Comerciante (Opcional)</label>
+                <input type="text" id="act-whatsapp" class="form-control" maxlength="32" placeholder="ej. 5492664001122 o +54 9 266 400-1122" oninput="refreshActivationWhatsAppButtonState()">
+              </div>
+
+              <div class="form-group" style="margin-bottom: 0;">
+                <label>Provincia (Metadato administrativo)</label>
+                <select id="act-province" class="form-control" onchange="populateActivationCityOptions()">
+                  <option value="">— Sin especificar —</option>
+                </select>
+              </div>
+
+              <div class="form-group" style="margin-bottom: 0;">
+                <label>Localidad (Metadato administrativo)</label>
+                <select id="act-city" class="form-control" disabled>
+                  <option value="">— Seleccioná primero una provincia —</option>
+                </select>
+              </div>
+
+              <div class="form-group" style="margin-bottom: 0;">
+                <label>Vencimiento del Código *</label>
+                <select id="act-ttl-minutes" class="form-control">
+                  <option value="30">30 minutos</option>
+                  <option value="120" selected>2 horas (Recomendado)</option>
+                  <option value="1440">24 horas</option>
+                  <option value="4320">72 horas</option>
+                </select>
+                <small style="color: #94a3b8; font-size: 11px; display: block; margin-top: 4px;">
+                  El vencimiento aplica solo al canje del código; la licencia Básica emitida mantiene sus condiciones sin vencimiento.
+                </small>
+              </div>
+
+              <div class="form-group" style="margin-bottom: 0;">
+                <label>Plan Autorizado</label>
+                <input type="text" id="act-plan-fixed" class="form-control" value="Básico (Gratuito con Ofertas B2B)" readonly disabled style="opacity: 0.85; cursor: not-allowed;">
+                <small style="color: #94a3b8; font-size: 11px; display: block; margin-top: 4px;">
+                  Las licencias Plan Pro se emiten exclusivamente mediante certificado Ed25519 offline.
+                </small>
+              </div>
+
+              <div class="form-group" style="margin-bottom: 0;">
+                <label>installationId (Opcional — vinculación previa)</label>
+                <input type="text" id="act-bound-installation" class="form-control act-mono" maxlength="128" placeholder="Dejar vacío para v1.3.13 o pegar UUID del equipo">
+                <small style="color: #94a3b8; font-size: 11px; display: block; margin-top: 4px;">
+                  Si se completa, solo esa instalación podrá canjearlo. En v1.3.13 queda vinculado automáticamente al primer equipo que lo canjee.
+                </small>
+              </div>
+
+              <div class="form-group" style="margin-bottom: 0;">
+                <label>Notas Administrativas (Opcional)</label>
+                <input type="text" id="act-notes" class="form-control" maxlength="500" placeholder="ej. Visita presencial centro / Referido por mayorista">
+              </div>
+
+              <div class="act-full" style="padding: 9px 12px; border-radius: 8px; background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.25); color: #bae6fd; font-size: 11.5px; line-height: 1.45;">
+                ℹ️ <strong>Aclaración sobre ubicación:</strong> Provincia y localidad se registran aquí como <strong>metadatos administrativos</strong> para seguimiento y filtros del panel. En Simple ProX v1.3.13, la ubicación geográfica efectiva del comercio para ofertas B2B es seleccionada por el comerciante durante el Onboarding inicial del POS.
+              </div>
+            </div>
+
+            <div id="act-form-error" style="display: none; margin-top: 12px; padding: 9px 12px; border-radius: 8px; background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.35); color: #fca5a5; font-size: 12px;"></div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; flex-wrap: wrap;">
+              <button type="button" class="btn btn-outline" onclick="resetActivationCodeForm()">Limpiar</button>
+              <button type="submit" id="btn-generate-activation-code" class="btn btn-primary">
+                <i data-lucide="key-round"></i> Generar código
+              </button>
+            </div>
+          </form>
+
+          <!-- Resultado visible una sola vez -->
+          <div id="act-generated-result" class="act-generated-box" style="display: none;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+              <div style="font-size: 13px; font-weight: 700; color: #86efac;">
+                ✓ Código individual generado (visible una sola vez)
+              </div>
+              <span id="act-generated-expiry" style="font-size: 11.5px; color: #cbd5e1;"></span>
+            </div>
+
+            <div id="act-generated-code-value" class="act-code-display"></div>
+
+            <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+              <button type="button" id="btn-copy-activation-code" class="btn btn-outline" onclick="copyGeneratedActivationCode()">
+                <i data-lucide="copy"></i> Copiar código
+              </button>
+              <button type="button" id="btn-copy-activation-whatsapp" class="btn btn-primary" onclick="copyGeneratedWhatsAppMessage()">
+                <i data-lucide="clipboard-copy"></i> Copiar mensaje para WhatsApp
+              </button>
+              <button type="button" id="btn-send-activation-whatsapp" class="btn btn-whatsapp-send" onclick="openGeneratedWhatsAppSend()" disabled>
+                <i data-lucide="message-circle"></i> Enviar por WhatsApp
+              </button>
+              <span id="act-copy-feedback" style="font-size: 12px; color: #86efac; font-weight: 600;"></span>
+            </div>
+            <div id="act-whatsapp-send-hint" style="margin-top: 8px; font-size: 11.5px; color: #94a3b8;"></div>
+
+            <div style="margin-top: 10px; font-size: 11.5px; color: #fde68a;">
+              ⚠️ Por seguridad, el servidor solo conserva el hash SHA-256. Si cerrás o recargás esta vista, el código completo no podrá recuperarse.
+            </div>
+          </div>
+        </div>
+
+        <!-- Historial y auditoría -->
+        <div class="card">
+          <div class="card-header" style="flex-wrap: wrap; gap: 10px;">
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+              <h2 class="card-title" style="margin: 0;">Historial de Activaciones y Códigos</h2>
+              <span id="act-history-counter" style="font-size: 12px; font-weight: 700; color: #94a3b8; background: rgba(255, 255, 255, 0.05); padding: 4px 12px; border-radius: 20px; border: 1px solid var(--border);">0 códigos</span>
+            </div>
+            <button type="button" class="btn btn-outline" onclick="loadActivationCodes()">
+              <i data-lucide="refresh-cw"></i> Actualizar
+            </button>
+          </div>
+
+          <div class="act-filters-bar">
+            <div class="act-filter-field">
+              <label class="act-filter-label" for="act-filter-search">Comercio / Código</label>
+              <input type="text" id="act-filter-search" class="form-control" placeholder="Buscar comercio, prefijo o ID..." oninput="renderActivationCodesTable()">
+            </div>
+            <div class="act-filter-field">
+              <label class="act-filter-label" for="act-filter-status">Estado</label>
+              <select id="act-filter-status" class="form-control" onchange="renderActivationCodesTable()">
+                <option value="all">Todos los estados</option>
+                <option value="pending">Pendiente</option>
+                <option value="consumed">Utilizado</option>
+                <option value="expired">Vencido</option>
+                <option value="cancelled">Cancelado</option>
+              </select>
+            </div>
+            <div class="act-filter-field">
+              <label class="act-filter-label" for="act-filter-locality">Localidad</label>
+              <input type="text" id="act-filter-locality" class="form-control" placeholder="Filtrar localidad..." oninput="renderActivationCodesTable()">
+            </div>
+            <div class="act-filter-field">
+              <label class="act-filter-label" for="act-filter-date-from">Desde</label>
+              <input type="date" id="act-filter-date-from" class="form-control" title="Fecha creación desde" onchange="renderActivationCodesTable()">
+            </div>
+            <div class="act-filter-field">
+              <label class="act-filter-label" for="act-filter-date-to">Hasta</label>
+              <input type="date" id="act-filter-date-to" class="form-control" title="Fecha creación hasta" onchange="renderActivationCodesTable()">
+            </div>
+          </div>
+
+          <div id="act-list-status" style="display: none; margin-bottom: 10px; padding: 8px 12px; border-radius: 8px; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); color: #fcd34d; font-size: 12px;"></div>
+
+          <div class="table-container">
+            <table class="merchants-table b2b-table act-history-table">
+              <thead>
+                <tr>
+                  <th>Código</th>
+                  <th>Comercio y Localidad</th>
+                  <th style="text-align: center;">Estado</th>
+                  <th>Creación / Venc. (AR)</th>
+                  <th>Utilización (AR)</th>
+                  <th id="act-th-inst" class="act-col-inst">installationId</th>
+                  <th id="act-th-admin" class="act-col-admin">Admin</th>
+                  <th id="act-th-actions" class="cell-actions-sticky" style="text-align: center;">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="act-table-body">
+                <tr><td colspan="8" style="text-align: center; padding: 28px; color: var(--text-muted);">Sin códigos cargados aún.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
 
       <div id="view-settings" class="tab-view hidden">
@@ -7427,6 +7882,9 @@
       const activeBtn = (window.event && window.event.currentTarget) || document.querySelector(`.nav-btn[onclick*="${tabName}"]`);
       if (activeBtn) activeBtn.classList.add('active');
 
+      const globalAdKpis = document.querySelector('.content-area > .kpi-grid');
+      if (globalAdKpis) globalAdKpis.style.display = (tabName === 'activations') ? 'none' : '';
+
       if (tabName === 'campaigns') {
         document.getElementById('tab-title').innerText = 'Campañas Publicitarias B2B';
         document.getElementById('tab-subtitle').innerText = 'Administra y programa promociones visibles en la red de comercios Simple ProX';
@@ -7463,6 +7921,13 @@
         document.getElementById('view-finance').classList.remove('hidden');
         document.getElementById('btn-header-new-campaign').style.display = 'none';
         loadFinanceData();
+      } else if (tabName === 'activations') {
+        document.getElementById('tab-title').innerText = 'Activaciones y Licencias';
+        document.getElementById('tab-subtitle').innerText = 'Emisión controlada y auditoría de códigos individuales de activación (Plan Básico)';
+        document.getElementById('view-activations').classList.remove('hidden');
+        document.getElementById('btn-header-new-campaign').style.display = 'none';
+        initActivationSectionUi();
+        loadActivationCodes();
       } else if (tabName === 'settings') {
         document.getElementById('tab-title').innerText = 'Configuración API Nube';
         document.getElementById('tab-subtitle').innerText = 'Parámetros de conexión con la base de datos Supabase';
@@ -11156,6 +11621,650 @@
       fetchCampaignsFromSupabase();
       if (typeof syncAllPickerButtons === 'function') syncAllPickerButtons();
     })();
+
+    // =========================================================================
+    // MÓDULO: ACTIVACIONES Y LICENCIAS (CÓDIGOS INDIVIDUALES PLAN BÁSICO)
+    // =========================================================================
+    let activationCodesList = [];
+    let lastGeneratedActivation = null;
+    let activationProvincesInitialized = false;
+
+    function getActivationFunctionsBaseUrl() {
+      const apiInput = document.getElementById('api-url-input')?.value?.trim();
+      let base = apiInput || localStorage.getItem('kioscoprox_supabase_url') || 'https://qtixbiikhvhzwshfgyeo.supabase.co';
+      base = base.replace(/\/rest\/v1\/?$/, '').replace(/\/+$/, '');
+      return `${base}/functions/v1/activation-codes`;
+    }
+
+    function formatArgentinaDateTime(isoStr) {
+      if (!isoStr) return '—';
+      try {
+        const d = new Date(isoStr);
+        if (isNaN(d.getTime())) return String(isoStr);
+        return new Intl.DateTimeFormat('es-AR', {
+          timeZone: 'America/Argentina/Buenos_Aires',
+          day: '2-digit',
+          month: '2-digit',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false
+        }).format(d);
+      } catch (e) {
+        return String(isoStr);
+      }
+    }
+
+    function toArgentinaYmd(isoStr) {
+      if (!isoStr) return '';
+      try {
+        const d = new Date(isoStr);
+        if (isNaN(d.getTime())) return '';
+        const parts = new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'America/Argentina/Buenos_Aires',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit'
+        }).formatToParts(d);
+        const y = parts.find(p => p.type === 'year')?.value;
+        const m = parts.find(p => p.type === 'month')?.value;
+        const day = parts.find(p => p.type === 'day')?.value;
+        return (y && m && day) ? `${y}-${m}-${day}` : '';
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function initActivationSectionUi() {
+      if (activationProvincesInitialized) return;
+      const provSelect = document.getElementById('act-province');
+      if (!provSelect || typeof ARGENTINA_GEO_PROVINCE_NAMES === 'undefined') return;
+      provSelect.innerHTML = '<option value="">— Sin especificar —</option>';
+      Object.entries(ARGENTINA_GEO_PROVINCE_NAMES).forEach(([code, name]) => {
+        const opt = document.createElement('option');
+        opt.value = code;
+        opt.textContent = name;
+        provSelect.appendChild(opt);
+      });
+      activationProvincesInitialized = true;
+    }
+
+    function populateActivationCityOptions() {
+      const provSelect = document.getElementById('act-province');
+      const citySelect = document.getElementById('act-city');
+      if (!provSelect || !citySelect) return;
+      const provCode = provSelect.value;
+      const cities = provCode
+        ? (typeof getCanonicalCitiesForProvince === 'function'
+            ? getCanonicalCitiesForProvince(provCode)
+            : ((typeof ARGENTINA_GEO_CITIES !== 'undefined' && ARGENTINA_GEO_CITIES[provCode]) ? ARGENTINA_GEO_CITIES[provCode] : []))
+        : [];
+      if (!provCode || !Array.isArray(cities) || cities.length === 0) {
+        citySelect.innerHTML = '<option value="">— Seleccioná primero una provincia —</option>';
+        citySelect.disabled = true;
+        return;
+      }
+      citySelect.innerHTML = '<option value="">— Sin especificar —</option>';
+      cities.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c.code;
+        opt.textContent = c.name;
+        citySelect.appendChild(opt);
+      });
+      citySelect.disabled = false;
+    }
+
+    function resetActivationCodeForm() {
+      const form = document.getElementById('activation-code-form');
+      if (form) form.reset();
+      const ttl = document.getElementById('act-ttl-minutes');
+      if (ttl) ttl.value = '120';
+      populateActivationCityOptions();
+      const errEl = document.getElementById('act-form-error');
+      if (errEl) { errEl.style.display = 'none'; errEl.innerText = ''; }
+    }
+
+    function getAdminAuthTokenOrThrow() {
+      const token = (typeof authSession !== 'undefined' && authSession && authSession.access_token)
+        ? authSession.access_token
+        : null;
+      if (!token) {
+        throw new Error('Sesión administrativa requerida. Iniciá sesión nuevamente.');
+      }
+      return token;
+    }
+
+    async function loadActivationCodes() {
+      const statusBox = document.getElementById('act-list-status');
+      const tbody = document.getElementById('act-table-body');
+      if (statusBox) { statusBox.style.display = 'none'; statusBox.innerText = ''; }
+      if (tbody) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; padding: 24px; color: var(--text-muted);">Cargando historial de activaciones...</td></tr>';
+      }
+
+      try {
+        const token = getAdminAuthTokenOrThrow();
+        const res = await fetch(`${getActivationFunctionsBaseUrl()}/list`, {
+          method: 'GET',
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          }
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || `Error HTTP ${res.status} al consultar códigos.`);
+        }
+        activationCodesList = Array.isArray(data.items) ? data.items : [];
+        updateActivationCounters(activationCodesList);
+        renderActivationCodesTable();
+      } catch (err) {
+        if (statusBox) {
+          statusBox.innerText = '⚠️ ' + (err.message || 'No se pudo cargar el historial.');
+          statusBox.style.display = 'block';
+        }
+        if (tbody) {
+          tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; padding: 24px; color: #fca5a5;">No se pudieron cargar los códigos de activación.</td></tr>';
+        }
+      }
+    }
+
+    function updateActivationCounters(list) {
+      const nowMs = Date.now();
+      const counts = { pending: 0, consumed: 0, expired: 0, cancelled: 0 };
+      (list || []).forEach(item => {
+        const eff = (item.status === 'pending' && item.expires_at && new Date(item.expires_at).getTime() <= nowMs)
+          ? 'expired'
+          : (item.effective_status || item.status || 'pending');
+        if (counts[eff] !== undefined) counts[eff]++;
+      });
+      const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.innerText = String(v); };
+      setTxt('act-kpi-pending', counts.pending);
+      setTxt('act-kpi-consumed', counts.consumed);
+      setTxt('act-kpi-expired', counts.expired);
+      setTxt('act-kpi-cancelled', counts.cancelled);
+    }
+
+    function getActivationStatusBadge(effStatus) {
+      if (effStatus === 'pending') return '<span class="act-badge act-badge-pending">⏳ Pendiente</span>';
+      if (effStatus === 'consumed') return '<span class="act-badge act-badge-consumed">✓ Utilizado</span>';
+      if (effStatus === 'expired') return '<span class="act-badge act-badge-expired">⌛ Vencido</span>';
+      if (effStatus === 'cancelled') return '<span class="act-badge act-badge-cancelled">✕ Cancelado</span>';
+      return `<span class="act-badge">${escapeHtml(effStatus || '')}</span>`;
+    }
+
+    function renderActivationCodesTable() {
+      const tbody = document.getElementById('act-table-body');
+      const counter = document.getElementById('act-history-counter');
+      if (!tbody) return;
+
+      const searchQ = (document.getElementById('act-filter-search')?.value || '').trim().toLowerCase();
+      const statusQ = document.getElementById('act-filter-status')?.value || 'all';
+      const locQ = (document.getElementById('act-filter-locality')?.value || '').trim().toLowerCase();
+      const dateFrom = document.getElementById('act-filter-date-from')?.value || '';
+      const dateTo = document.getElementById('act-filter-date-to')?.value || '';
+      const nowMs = Date.now();
+
+      const filtered = (activationCodesList || []).filter(item => {
+        const eff = (item.status === 'pending' && item.expires_at && new Date(item.expires_at).getTime() <= nowMs)
+          ? 'expired'
+          : (item.effective_status || item.status || 'pending');
+        if (statusQ !== 'all' && eff !== statusQ) return false;
+
+        if (searchQ) {
+          const hay = [
+            item.expected_store_name,
+            item.consumed_store_name,
+            item.code_prefix,
+            item.bound_installation_id,
+            item.consumed_installation_id,
+            item.admin_notes,
+            item.created_by_email
+          ].filter(Boolean).join(' ').toLowerCase();
+          if (!hay.includes(searchQ)) return false;
+        }
+
+        if (locQ) {
+          const locHay = [item.expected_city_name, item.expected_province_name].filter(Boolean).join(' ').toLowerCase();
+          if (!locHay.includes(locQ)) return false;
+        }
+
+        const createdYmd = toArgentinaYmd(item.created_at);
+        if (dateFrom && createdYmd && createdYmd < dateFrom) return false;
+        if (dateTo && createdYmd && createdYmd > dateTo) return false;
+
+        return true;
+      });
+
+      if (counter) counter.innerText = `${filtered.length} ${filtered.length === 1 ? 'código' : 'códigos'}`;
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; padding: 28px; color: var(--text-muted);">No hay códigos que coincidan con los filtros seleccionados.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(item => {
+        const eff = (item.status === 'pending' && item.expires_at && new Date(item.expires_at).getTime() <= nowMs)
+          ? 'expired'
+          : (item.effective_status || item.status || 'pending');
+
+        const locParts = [item.expected_city_name, item.expected_province_name].filter(Boolean);
+        const locLabel = locParts.length ? locParts.join(', ') : 'Sin especificar';
+        const instBound = item.bound_installation_id ? `<div><span style="color:#94a3b8; font-size:10.5px;">Vinculado:</span> <span class="act-mono">${escapeHtml(item.bound_installation_id)}</span></div>` : '';
+        const instConsumed = item.consumed_installation_id ? `<div><span style="color:#86efac; font-size:10.5px;">Activado:</span> <span class="act-mono">${escapeHtml(item.consumed_installation_id)}</span></div>` : '';
+        const instCell = (instBound || instConsumed) || '<span style="color:#64748b; font-size:11px;">Libre hasta canje</span>';
+
+        const notesLine = item.admin_notes ? `<div style="font-size:11px; color:#94a3b8; margin-top:2px;">📝 ${escapeHtml(item.admin_notes)}</div>` : '';
+        const cancelLine = item.cancel_reason && eff === 'cancelled' ? `<div style="font-size:10.5px; color:#fca5a5; margin-top:2px;">Motivo: ${escapeHtml(item.cancel_reason)}</div>` : '';
+        const retryLine = (item.retry_count > 0) ? `<div style="font-size:10.5px; color:#7dd3fc;">Reintentos: ${item.retry_count}</div>` : '';
+        const recCount = Number(item.recovery_count || 0);
+        const recReached = recCount >= 3;
+        const recoveryLine = (eff === 'consumed')
+          ? `<div style="font-size:10.5px; color:${recReached ? '#fcd34d' : '#94a3b8'};">Recup: ${recCount}/3${recReached ? ' (límite)' : ''}</div>`
+          : '';
+
+        let actionHtml = '<span style="color:#64748b; font-size:11px;">—</span>';
+        if (eff === 'pending') {
+          actionHtml = `<button type="button" class="btn btn-outline" style="padding: 5px 10px; font-size: 11.5px; color: #fca5a5; border-color: rgba(239,68,68,0.4);" onclick="cancelActivationCode('${escapeHtml(item.id)}', '${escapeHtml(item.code_prefix)}', '${escapeHtml(item.expected_store_name)}')">Cancelar</button>`;
+        } else if (eff === 'consumed') {
+          if (recReached) {
+            actionHtml = `<button type="button" class="btn btn-outline" disabled style="padding: 5px 9px; font-size: 11px; color: #94a3b8; border-color: rgba(148,163,184,0.25); opacity: 0.5; cursor: not-allowed;" title="Límite máximo de 3 recuperaciones administrativas alcanzado">Reintento 15m (3/3)</button>`;
+          } else {
+            actionHtml = `<button type="button" class="btn btn-outline" style="padding: 5px 9px; font-size: 11px; color: #7dd3fc; border-color: rgba(56,189,248,0.35);" onclick="authorizeActivationRecovery('${escapeHtml(item.id)}', '${escapeHtml(item.code_prefix)}', '${escapeHtml(item.expected_store_name)}', ${recCount})" title="Reabrir ventana de reintento 15m para la misma instalación (${recCount}/3 usadas)">Reintento 15m</button>`;
+          }
+        }
+
+        return `
+          <tr>
+            <td>
+              <div class="act-mono" style="font-weight: 700; color: #f8fafc;">${escapeHtml(item.code_prefix)}••••</div>
+              <div style="font-size: 10.5px; color: #94a3b8;">Plan ${escapeHtml(item.plan || 'Básico')}</div>
+            </td>
+            <td>
+              <div style="font-weight: 700; color: #f8fafc;">${escapeHtml(item.expected_store_name)}</div>
+              <div style="font-size: 11.5px; color: #94a3b8;">📍 ${escapeHtml(locLabel)}${item.expected_whatsapp ? ' · 📱 ' + escapeHtml(item.expected_whatsapp) : ''}</div>
+              ${notesLine}
+            </td>
+            <td style="text-align: center;">
+              ${getActivationStatusBadge(eff)}
+              ${cancelLine}
+            </td>
+            <td style="font-size: 11.5px;">
+              <div><span style="color:#94a3b8;">Creado:</span> ${formatArgentinaDateTime(item.created_at)}</div>
+              <div><span style="color:#94a3b8;">Vence:</span> ${formatArgentinaDateTime(item.expires_at)}</div>
+            </td>
+            <td style="font-size: 11.5px;">
+              <div>${item.consumed_at ? formatArgentinaDateTime(item.consumed_at) : '—'}</div>
+              ${retryLine}
+              ${recoveryLine}
+            </td>
+            <td class="act-col-inst">${instCell}</td>
+            <td class="act-col-admin" style="font-size: 11.5px; color: #cbd5e1;">${escapeHtml(item.created_by_email || '—')}</td>
+            <td class="cell-actions-sticky" style="text-align: center;">${actionHtml}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function handleGenerateActivationCode(e) {
+      e.preventDefault();
+      const errEl = document.getElementById('act-form-error');
+      const btn = document.getElementById('btn-generate-activation-code');
+      if (errEl) { errEl.style.display = 'none'; errEl.innerText = ''; }
+
+      const storeName = (document.getElementById('act-store-name')?.value || '').trim();
+      const provCode = document.getElementById('act-province')?.value || '';
+      const provName = provCode && typeof ARGENTINA_GEO_PROVINCE_NAMES !== 'undefined' ? (ARGENTINA_GEO_PROVINCE_NAMES[provCode] || '') : '';
+      const citySelect = document.getElementById('act-city');
+      const cityCode = citySelect && !citySelect.disabled ? (citySelect.value || '') : '';
+      const cityName = (cityCode && citySelect) ? (citySelect.options[citySelect.selectedIndex]?.text || '') : '';
+      const whatsapp = (document.getElementById('act-whatsapp')?.value || '').trim();
+      const boundInstallationId = (document.getElementById('act-bound-installation')?.value || '').trim();
+      const ttlMinutes = parseInt(document.getElementById('act-ttl-minutes')?.value || '120', 10);
+      const notes = (document.getElementById('act-notes')?.value || '').trim();
+
+      if (storeName.length < 2) {
+        if (errEl) { errEl.innerText = 'Ingresá el nombre del comercio (mínimo 2 caracteres).'; errEl.style.display = 'block'; }
+        return;
+      }
+
+      if (btn) { btn.disabled = true; btn.innerHTML = 'Generando...'; }
+
+      try {
+        const token = getAdminAuthTokenOrThrow();
+        const res = await fetch(`${getActivationFunctionsBaseUrl()}/create`, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            storeName,
+            provinceCode: provCode || null,
+            provinceName: provName || null,
+            cityCode: cityCode || null,
+            cityName: cityName || null,
+            whatsapp: whatsapp || null,
+            boundInstallationId: boundInstallationId || null,
+            ttlMinutes,
+            notes: notes || null,
+            plan: 'Básico'
+          })
+        });
+
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success || !data.activationCode) {
+          throw new Error(data.error || `No se pudo generar el código (HTTP ${res.status}).`);
+        }
+
+        lastGeneratedActivation = {
+          code: data.activationCode,
+          record: data.record
+        };
+
+        const resBox = document.getElementById('act-generated-result');
+        const codeEl = document.getElementById('act-generated-code-value');
+        const expEl = document.getElementById('act-generated-expiry');
+        const copyFb = document.getElementById('act-copy-feedback');
+
+        if (codeEl) codeEl.innerText = data.activationCode;
+        if (expEl) expEl.innerText = `Vence (hora AR): ${formatArgentinaDateTime(data.record?.expires_at)}`;
+        if (copyFb) copyFb.innerText = '';
+        if (resBox) resBox.style.display = 'block';
+        refreshActivationWhatsAppButtonState();
+
+        if (data.record) {
+          activationCodesList = [data.record, ...activationCodesList.filter(x => x.id !== data.record.id)];
+          updateActivationCounters(activationCodesList);
+          renderActivationCodesTable();
+        }
+      } catch (err) {
+        if (errEl) {
+          errEl.innerText = '⚠️ ' + (err.message || 'Error generando el código.');
+          errEl.style.display = 'block';
+        }
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = '<i data-lucide="key-round"></i> Generar código';
+          if (typeof lucide !== 'undefined') lucide.createIcons();
+        }
+      }
+    }
+
+    async function copyTextToClipboardSafe(text) {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      return true;
+    }
+
+    async function copyGeneratedActivationCode() {
+      if (!lastGeneratedActivation?.code) return;
+      await copyTextToClipboardSafe(lastGeneratedActivation.code);
+      const fb = document.getElementById('act-copy-feedback');
+      if (fb) fb.innerText = '✓ Código copiado al portapapeles';
+    }
+
+    function buildWhatsAppActivationMessage(code, record) {
+      const store = record?.expected_store_name || 'tu comercio';
+      const expAr = formatArgentinaDateTime(record?.expires_at);
+      return [
+        `¡Hola! Aquí tenés tu código personal para activar *Simple ProX (Plan Básico)* para *${store}*:`,
+        '',
+        `*${code}*`,
+        '',
+        'Cómo activarlo en Simple ProX:',
+        '1. Abrí Simple ProX en tu computadora.',
+        '2. Completá los datos de tu comercio.',
+        '3. En el campo *"Clave Maestra de Activación"*, pegá este código y presioná *Activar Terminal*.',
+        '',
+        `⏳ Este código es de un solo uso y vence el ${expAr} hs (hora Argentina). Una vez activado, Simple ProX funciona normalmente sin Internet.`
+      ].join('\n');
+    }
+
+    async function copyGeneratedWhatsAppMessage() {
+      if (!lastGeneratedActivation?.code) return;
+      const msg = buildWhatsAppActivationMessage(lastGeneratedActivation.code, lastGeneratedActivation.record);
+      await copyTextToClipboardSafe(msg);
+      const fb = document.getElementById('act-copy-feedback');
+      if (fb) fb.innerText = '✓ Mensaje para WhatsApp copiado al portapapeles';
+    }
+
+    // Normaliza y valida números argentinos (con/sin +54, 9, 0, 15) e internacionales E.164 (10-15 dígitos)
+    function normalizeWhatsAppPhone(rawInput) {
+      if (rawInput === undefined || rawInput === null) {
+        return { valid: false, digits: null, formatted: '', reason: 'Sin número ingresado.' };
+      }
+      const rawStr = String(rawInput).trim();
+      if (!rawStr) {
+        return { valid: false, digits: null, formatted: '', reason: 'Sin número ingresado.' };
+      }
+      // Rechazar caracteres alfabéticos (no permitir texto libre como número)
+      if (/[a-zA-Z]/.test(rawStr)) {
+        return { valid: false, digits: null, formatted: '', reason: 'El número contiene letras inválidas.' };
+      }
+
+      const explicitIntl = rawStr.startsWith('+') || rawStr.startsWith('00');
+      let digits = rawStr.replace(/\D/g, '');
+      if (rawStr.startsWith('00') && digits.startsWith('00')) {
+        digits = digits.slice(2);
+      }
+
+      if (!digits || /^0+$/.test(digits)) {
+        return { valid: false, digits: null, formatted: '', reason: 'Número de WhatsApp inválido.' };
+      }
+
+      // 1. Formatos internacionales explícitos que NO son Argentina (+54)
+      if (explicitIntl && !digits.startsWith('54')) {
+        if (digits.length >= 10 && digits.length <= 15) {
+          return { valid: true, digits, formatted: '+' + digits, isArgentina: false };
+        }
+        return { valid: false, digits: null, formatted: '', reason: 'Número internacional fuera de rango (10 a 15 dígitos).' };
+      }
+
+      // 2. Argentina con código país 54
+      if (digits.startsWith('54')) {
+        let rest = digits.slice(2);
+        if (rest.startsWith('0')) rest = rest.slice(1);
+        if (rest.startsWith('9')) {
+          const after9 = rest.slice(1);
+          // Caso 549 + área + 15 + local (12 dígitos tras 549)
+          const stripped15 = stripArgentina15(after9);
+          if (stripped15 && stripped15.length === 10) {
+            return { valid: true, digits: '549' + stripped15, formatted: '+549' + stripped15, isArgentina: true };
+          }
+          if (after9.length === 10) {
+            return { valid: true, digits: '549' + after9, formatted: '+549' + after9, isArgentina: true };
+          }
+          return { valid: false, digits: null, formatted: '', reason: 'Número argentino con +54 9 incompleto o excedido.' };
+        } else {
+          // 54 + área + (15 opcional) + número -> agregar 9 móvil
+          const stripped15 = stripArgentina15(rest);
+          const normRest = stripped15 || rest;
+          if (normRest.length === 10) {
+            return { valid: true, digits: '549' + normRest, formatted: '+549' + normRest, isArgentina: true };
+          }
+          return { valid: false, digits: null, formatted: '', reason: 'Número argentino con +54 inválido.' };
+        }
+      }
+
+      // 3. Formatos locales argentinos (con 0 inicial, con/sin 15, o 10 dígitos área+número)
+      if (digits.startsWith('0')) {
+        const without0 = digits.slice(1);
+        const stripped15 = stripArgentina15(without0);
+        const normLocal = stripped15 || without0;
+        if (normLocal.length === 10) {
+          return { valid: true, digits: '549' + normLocal, formatted: '+549' + normLocal, isArgentina: true };
+        }
+        return { valid: false, digits: null, formatted: '', reason: 'Número local argentino incompleto.' };
+      }
+
+      // 10 dígitos locales sin 0 ni 15 (ej. 2664512200, 1144445555)
+      if (digits.length === 10) {
+        return { valid: true, digits: '549' + digits, formatted: '+549' + digits, isArgentina: true };
+      }
+
+      // 12 dígitos locales con 15 intercalado (ej. 266154512200, 111544445555, 265715512200)
+      if (digits.length === 12) {
+        const stripped15 = stripArgentina15(digits);
+        if (stripped15 && stripped15.length === 10) {
+          return { valid: true, digits: '549' + stripped15, formatted: '+549' + stripped15, isArgentina: true };
+        }
+      }
+
+      // 4. Internacional sin '+' explícito (11-15 dígitos E.164 válidos, ej. 59899123456, 56987654321)
+      if (digits.length >= 11 && digits.length <= 15) {
+        return { valid: true, digits, formatted: '+' + digits, isArgentina: false };
+      }
+
+      return { valid: false, digits: null, formatted: '', reason: 'Ingresá un número válido (ej. 5492664001122 o +598...).' };
+    }
+
+    function stripArgentina15(num) {
+      if (!num || num.length !== 12) return null;
+      // Área 2 dígitos (11) + 15 + 8 dígitos
+      if (num.startsWith('1115')) return '11' + num.slice(4);
+      // Área 3 dígitos + 15 + 7 dígitos
+      if (num.slice(3, 5) === '15') return num.slice(0, 3) + num.slice(5);
+      // Área 4 dígitos + 15 + 6 dígitos
+      if (num.slice(4, 6) === '15') return num.slice(0, 4) + num.slice(6);
+      return null;
+    }
+
+    function getEffectiveActivationWhatsApp() {
+      const formVal = (document.getElementById('act-whatsapp')?.value || '').trim();
+      const recVal = (lastGeneratedActivation?.record?.expected_whatsapp || '').trim();
+      return formVal || recVal;
+    }
+
+    function refreshActivationWhatsAppButtonState() {
+      const btn = document.getElementById('btn-send-activation-whatsapp');
+      const hint = document.getElementById('act-whatsapp-send-hint');
+      if (!btn) return;
+
+      if (!lastGeneratedActivation?.code) {
+        btn.disabled = true;
+        if (hint) hint.innerText = '';
+        return;
+      }
+
+      const check = normalizeWhatsAppPhone(getEffectiveActivationWhatsApp());
+      if (check.valid) {
+        btn.disabled = false;
+        btn.title = `Abrir WhatsApp para ${check.formatted} con el mensaje listo`;
+        if (hint) {
+          hint.style.color = '#86efac';
+          hint.innerText = `Destino WhatsApp listo: ${check.formatted} (abre wa.me sin envío automático).`;
+        }
+      } else {
+        btn.disabled = true;
+        btn.title = check.reason || 'Número de WhatsApp no válido';
+        if (hint) {
+          hint.style.color = '#94a3b8';
+          hint.innerText = `${check.reason} Podés usar "Copiar código" o "Copiar mensaje para WhatsApp".`;
+        }
+      }
+    }
+
+    function openGeneratedWhatsAppSend() {
+      if (!lastGeneratedActivation?.code) return;
+      const check = normalizeWhatsAppPhone(getEffectiveActivationWhatsApp());
+      const fb = document.getElementById('act-copy-feedback');
+      if (!check.valid || !check.digits) {
+        refreshActivationWhatsAppButtonState();
+        if (fb) {
+          fb.style.color = '#fca5a5';
+          fb.innerText = check.reason || 'Número de WhatsApp inválido.';
+        }
+        return;
+      }
+      const msg = buildWhatsAppActivationMessage(lastGeneratedActivation.code, lastGeneratedActivation.record);
+      const waUrl = `https://wa.me/${check.digits}?text=${encodeURIComponent(msg)}`;
+      window.open(waUrl, '_blank', 'noopener,noreferrer');
+      if (fb) {
+        fb.style.color = '#86efac';
+        fb.innerText = `✓ WhatsApp abierto para ${check.formatted} (verificá y presioná enviar)`;
+      }
+    }
+
+    async function cancelActivationCode(codeId, prefix, storeName) {
+      const ok = window.confirm(`¿Cancelar el código pendiente ${prefix}•••• de "${storeName}"?\n\nUna vez cancelado no podrá utilizarse para activar ningún equipo.`);
+      if (!ok) return;
+
+      try {
+        const token = getAdminAuthTokenOrThrow();
+        const res = await fetch(`${getActivationFunctionsBaseUrl()}/cancel`, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ codeId, reason: 'Cancelado manualmente desde Panel Administrador' })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || `Error HTTP ${res.status}`);
+        }
+        if (data.record) {
+          activationCodesList = activationCodesList.map(x => x.id === codeId ? data.record : x);
+          updateActivationCounters(activationCodesList);
+          renderActivationCodesTable();
+        } else {
+          await loadActivationCodes();
+        }
+      } catch (err) {
+        alert('No se pudo cancelar el código: ' + (err.message || 'Error desconocido'));
+      }
+    }
+
+    async function authorizeActivationRecovery(codeId, prefix, storeName, currentRecCount = 0) {
+      if (Number(currentRecCount || 0) >= 3) {
+        alert('Se alcanzó el límite máximo de 3 recuperaciones administrativas para este código.');
+        return;
+      }
+
+      const rawReason = window.prompt(
+        `Recuperación auditada (${Number(currentRecCount || 0) + 1}/3) para ${prefix}•••• ("${storeName}").\n\nIngresá el motivo específico obligatorio (mínimo 5 caracteres):\n(Solo la misma instalación que consumió el código podrá reintentar durante 15 minutos.)`,
+        ''
+      );
+      if (rawReason === null) return; // Cancelado por el administrador
+      const reason = String(rawReason).trim();
+      if (reason.length < 5) {
+        alert('Debés ingresar un motivo específico de al menos 5 caracteres para autorizar la recuperación.');
+        return;
+      }
+
+      try {
+        const token = getAdminAuthTokenOrThrow();
+        const res = await fetch(`${getActivationFunctionsBaseUrl()}/authorize-recovery`, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ codeId, windowMinutes: 15, reason })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || `Error HTTP ${res.status}`);
+        }
+        const num = data.recovery?.recovery_number || (Number(currentRecCount || 0) + 1);
+        alert(`Ventana de reintento de 15 minutos habilitada (recuperación ${num}/3) exclusivamente para la misma instalación.`);
+        await loadActivationCodes();
+      } catch (err) {
+        alert('No se pudo habilitar la recuperación: ' + (err.message || 'Error desconocido'));
+      }
+    }
   </script>
 
   <!-- MODAL: FICHA COMERCIAL INTEGRAL DEL MAYORISTA (MEJORADA FASE 4) -->
