@@ -2732,10 +2732,14 @@
               </span>
               <button class="filter-pill active" onclick="setMerchantFilter('all', this)">Todos <span class="pill-count" id="count-merchants-all">0</span></button>
               <button class="filter-pill" onclick="setMerchantFilter('active', this)">🟢 Activos <span class="pill-count" id="count-merchants-active">0</span></button>
+              <button class="filter-pill" onclick="setMerchantFilter('inactive', this)">🔴 Inactivos <span class="pill-count" id="count-merchants-inactive">0</span></button>
+              <button class="filter-pill" onclick="setMerchantFilter('pending', this)">🟡 Pendientes <span class="pill-count" id="count-merchants-pending">0</span></button>
               <button class="filter-pill" onclick="setMerchantFilter('pro', this)">⭐ Plan PRO <span class="pill-count" id="count-merchants-pro">0</span></button>
               <button class="filter-pill" onclick="setMerchantFilter('basic', this)">📦 Básico <span class="pill-count" id="count-merchants-basic">0</span></button>
-              <button class="filter-pill" onclick="setMerchantFilter('updated', this)">🚀 v1.3.9 <span class="pill-count" id="count-merchants-updated">0</span></button>
+              <button class="filter-pill" onclick="setMerchantFilter('updated', this)">🚀 <span id="label-merchants-updated-ver">v1.3.13</span> <span class="pill-count" id="count-merchants-updated">0</span></button>
               <button class="filter-pill" onclick="setMerchantFilter('outdated', this)">⚠️ Versión Previa <span class="pill-count" id="count-merchants-outdated">0</span></button>
+              <button class="filter-pill" onclick="setMerchantFilter('unknown_version', this)">❓ Sin versión <span class="pill-count" id="count-merchants-unknown-version">0</span></button>
+              <button class="filter-pill" onclick="setMerchantFilter('qa', this)" style="border-color: rgba(168, 85, 247, 0.35);" title="Consultar comercios marcados como Prueba QA (excluidos de indicadores comerciales)">🧪 Pruebas QA <span class="pill-count" id="count-merchants-qa">0</span></button>
             </div>
           </div>
 
@@ -7326,11 +7330,15 @@
                 ? `${baseUrl}/merchants?select=*`
                 : `${baseUrl}/rest/v1/merchants?select=*`;
 
-              const mRes = await fetch(mEndpoint, {
-                headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${typeof authSession !== 'undefined' && authSession ? authSession.access_token : supabaseKey}` }
-              });
-              if (mRes.ok) {
-                merchantsList = await mRes.json();
+              const [mResult] = await Promise.allSettled([
+                fetch(mEndpoint, {
+                  headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${typeof authSession !== 'undefined' && authSession ? authSession.access_token : supabaseKey}` }
+                }),
+                loadConsumedActivationCodesIndex(),
+                resolveLatestStableAppVersion(baseUrl, supabaseKey)
+              ]);
+              if (mResult.status === 'fulfilled' && mResult.value && mResult.value.ok) {
+                merchantsList = await mResult.value.json();
                 populateMerchantGeoOptions();
                 filterMerchants();
               }
@@ -7345,6 +7353,419 @@
     }
 
     let merchantsList = [];
+    const DEFAULT_STABLE_APP_VERSION = '1.3.13';
+    // Timestamp real exacto verificado en Supabase producción (qtixbiikhvhzwshfgyeo):
+    // Edge Function `activation-codes` v1 habilitada en 1796779211847 ms = 2026-12-09T01:20:11.847Z
+    const ACTIVATION_CODES_PRODUCTION_ENABLED_AT_MS = 1796779211847;
+    const STABLE_VERSION_CACHE_KEY = 'kioscoprox_panel_stable_version_v1';
+    const STABLE_VERSION_CACHE_TTL_MS = 15 * 60 * 1000;
+    const GITHUB_LATEST_RELEASE_URL = 'https://api.github.com/repos/cristian-bus/simple-prox/releases/latest';
+
+    let currentStableAppVersion = DEFAULT_STABLE_APP_VERSION;
+    let currentStableAppVersionSource = 'fallback';
+    let stableVersionResolvePromise = null;
+    let consumedActivationCodesIndex = new Map();
+    let activationCodesIndexLoaded = false;
+    let activationCodesIndexPromise = null;
+
+    function escapeMerchantHtml(val) {
+      return String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function parseMerchantSemver(raw) {
+      if (raw === null || raw === undefined) return null;
+      const trimmed = String(raw).trim();
+      if (!trimmed) return null;
+      const match = trimmed.match(/^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/);
+      if (!match) return null;
+      const major = Number(match[1]);
+      const minor = Number(match[2]);
+      const patch = Number(match[3]);
+      const prerelease = match[4] ? String(match[4]).trim() : null;
+      if (!Number.isSafeInteger(major) || !Number.isSafeInteger(minor) || !Number.isSafeInteger(patch)) return null;
+      return {
+        major,
+        minor,
+        patch,
+        prerelease,
+        isPrerelease: Boolean(prerelease),
+        normalized: `${major}.${minor}.${patch}${prerelease ? '-' + prerelease : ''}`,
+        display: `v${major}.${minor}.${patch}${prerelease ? '-' + prerelease : ''}`
+      };
+    }
+
+    function parseStableCommercialSemver(raw) {
+      if (raw === null || raw === undefined) return null;
+      const trimmed = String(raw).trim();
+      if (!/^v?(\d+)\.(\d+)\.(\d+)$/.test(trimmed)) return null;
+      const parsed = parseMerchantSemver(trimmed);
+      return parsed && !parsed.isPrerelease ? parsed : null;
+    }
+
+    function compareMerchantSemver(aRaw, bRaw) {
+      const a = (typeof aRaw === 'object' && aRaw !== null) ? aRaw : parseMerchantSemver(aRaw);
+      const b = (typeof bRaw === 'object' && bRaw !== null) ? bRaw : parseMerchantSemver(bRaw);
+      if (!a || !b) return null;
+      if (a.major !== b.major) return a.major > b.major ? 1 : -1;
+      if (a.minor !== b.minor) return a.minor > b.minor ? 1 : -1;
+      if (a.patch !== b.patch) return a.patch > b.patch ? 1 : -1;
+      if (a.isPrerelease === b.isPrerelease) return 0;
+      return a.isPrerelease ? -1 : 1;
+    }
+
+    function classifyMerchantVersion(rawVersion, stableVersion = currentStableAppVersion) {
+      const ref = parseStableCommercialSemver(stableVersion) || parseStableCommercialSemver(DEFAULT_STABLE_APP_VERSION);
+      const parsed = parseMerchantSemver(rawVersion);
+      if (!parsed) {
+        return {
+          category: 'unknown',
+          label: 'Desconocida',
+          display: 'Desconocida',
+          normalized: null,
+          referenceDisplay: ref.display,
+          referenceVersion: ref.normalized
+        };
+      }
+      if (parsed.isPrerelease) {
+        return {
+          category: 'prerelease',
+          label: 'Versión de prueba',
+          display: parsed.display,
+          normalized: parsed.normalized,
+          referenceDisplay: ref.display,
+          referenceVersion: ref.normalized
+        };
+      }
+      const cmp = compareMerchantSemver(parsed, ref);
+      if (cmp === 0) {
+        return {
+          category: 'updated',
+          label: 'Actualizado',
+          display: parsed.display,
+          normalized: parsed.normalized,
+          referenceDisplay: ref.display,
+          referenceVersion: ref.normalized
+        };
+      }
+      if (cmp > 0) {
+        return {
+          category: 'ahead',
+          label: 'Versión superior a la estable',
+          display: parsed.display,
+          normalized: parsed.normalized,
+          referenceDisplay: ref.display,
+          referenceVersion: ref.normalized
+        };
+      }
+      return {
+        category: 'outdated',
+        label: 'Versión previa',
+        display: parsed.display,
+        normalized: parsed.normalized,
+        referenceDisplay: ref.display,
+        referenceVersion: ref.normalized
+      };
+    }
+
+    function updateStableVersionFilterLabel() {
+      const lbl = document.getElementById('label-merchants-updated-ver');
+      if (lbl) {
+        const ref = parseStableCommercialSemver(currentStableAppVersion);
+        lbl.innerText = ref ? ref.display : `v${DEFAULT_STABLE_APP_VERSION}`;
+      }
+    }
+
+    async function resolveLatestStableAppVersion(supabaseBaseUrl = null, supabaseKey = null) {
+      // 0. Revisar caché de sesión reciente (evita consultas repetitivas)
+      try {
+        const cachedRaw = sessionStorage.getItem(STABLE_VERSION_CACHE_KEY);
+        if (cachedRaw) {
+          const cached = JSON.parse(cachedRaw);
+          if (cached && cached.version && (Date.now() - Number(cached.ts || 0)) < STABLE_VERSION_CACHE_TTL_MS) {
+            const parsedCached = parseStableCommercialSemver(cached.version);
+            if (parsedCached) {
+              currentStableAppVersion = parsedCached.normalized;
+              currentStableAppVersionSource = cached.source || 'cache';
+              updateStableVersionFilterLabel();
+              return currentStableAppVersion;
+            }
+          }
+        }
+      } catch (_) {}
+
+      if (stableVersionResolvePromise) return stableVersionResolvePromise;
+
+      stableVersionResolvePromise = (async () => {
+        let resolvedVersion = DEFAULT_STABLE_APP_VERSION;
+        let resolvedSource = 'fallback';
+
+        // 1. Fuente primaria opcional: remote_config.config.latestStableVersion / stableVersion
+        if (supabaseBaseUrl && supabaseKey) {
+          try {
+            const cleanBase = supabaseBaseUrl.replace(/\/rest\/v1\/?$/, '').replace(/\/$/, '');
+            const rcRes = await fetch(`${cleanBase}/rest/v1/remote_config?id=eq.global&select=config`, {
+              headers: {
+                'apikey': supabaseKey,
+                'Authorization': `Bearer ${typeof authSession !== 'undefined' && authSession ? authSession.access_token : supabaseKey}`
+              }
+            });
+            if (rcRes.ok) {
+              const rows = await rcRes.json();
+              const cfg = Array.isArray(rows) ? rows[0]?.config : rows?.config;
+              const candidate = cfg?.latestStableVersion || cfg?.stableVersion || cfg?.latest_stable_version;
+              const parsedRc = parseStableCommercialSemver(candidate);
+              if (parsedRc) {
+                resolvedVersion = parsedRc.normalized;
+                resolvedSource = 'remote_config';
+              }
+            }
+          } catch (_) {}
+        }
+
+        // 2. Fuente comercial oficial: GitHub Releases /releases/latest (excluye drafts y prereleases)
+        if (resolvedSource === 'fallback') {
+          try {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 3500);
+            const ghRes = await fetch(GITHUB_LATEST_RELEASE_URL, {
+              headers: { 'Accept': 'application/vnd.github+json' },
+              signal: controller.signal
+            });
+            clearTimeout(timer);
+            if (ghRes.ok) {
+              const rel = await ghRes.json();
+              if (rel && rel.draft !== true && rel.prerelease !== true) {
+                const parsedGh = parseStableCommercialSemver(rel.tag_name || rel.name);
+                if (parsedGh) {
+                  resolvedVersion = parsedGh.normalized;
+                  resolvedSource = 'github_release';
+                }
+              }
+            }
+          } catch (_) {}
+        }
+
+        currentStableAppVersion = resolvedVersion;
+        currentStableAppVersionSource = resolvedSource;
+        try {
+          sessionStorage.setItem(STABLE_VERSION_CACHE_KEY, JSON.stringify({
+            version: resolvedVersion,
+            source: resolvedSource,
+            ts: Date.now()
+          }));
+        } catch (_) {}
+        updateStableVersionFilterLabel();
+        return resolvedVersion;
+      })();
+
+      try {
+        return await stableVersionResolvePromise;
+      } finally {
+        stableVersionResolvePromise = null;
+      }
+    }
+
+    function buildConsumedActivationCodeIndex(items) {
+      const index = new Map();
+      if (!Array.isArray(items)) return index;
+      for (const item of items) {
+        if (!item || typeof item !== 'object') continue;
+        const st = String(item.status || '').trim().toLowerCase();
+        const instId = typeof item.consumed_installation_id === 'string' ? item.consumed_installation_id.trim() : '';
+        if (st !== 'consumed' || !instId) continue;
+        const existing = index.get(instId);
+        const curTs = item.consumed_at ? Date.parse(item.consumed_at) : 0;
+        const prevTs = existing?.consumed_at ? Date.parse(existing.consumed_at) : 0;
+        if (!existing || curTs >= prevTs) {
+          // Almacenar únicamente metadatos seguros (nunca código completo, hash ni tokens)
+          index.set(instId, {
+            code_prefix: item.code_prefix || null,
+            consumed_at: item.consumed_at || null,
+            plan: item.plan || 'Básico'
+          });
+        }
+      }
+      return index;
+    }
+
+    async function loadConsumedActivationCodesIndex(forceRefresh = false) {
+      if (!forceRefresh && activationCodesIndexLoaded) {
+        return consumedActivationCodesIndex;
+      }
+      if (!forceRefresh && Array.isArray(activationCodesList) && activationCodesList.length > 0) {
+        consumedActivationCodesIndex = buildConsumedActivationCodeIndex(activationCodesList);
+        activationCodesIndexLoaded = true;
+        return consumedActivationCodesIndex;
+      }
+      if (activationCodesIndexPromise) return activationCodesIndexPromise;
+
+      activationCodesIndexPromise = (async () => {
+        try {
+          const token = (typeof authSession !== 'undefined' && authSession && authSession.access_token)
+            ? authSession.access_token
+            : null;
+          if (!token || typeof getActivationFunctionsBaseUrl !== 'function') {
+            activationCodesIndexLoaded = false;
+            consumedActivationCodesIndex = new Map();
+            return consumedActivationCodesIndex;
+          }
+          const res = await fetch(`${getActivationFunctionsBaseUrl()}/list`, {
+            method: 'GET',
+            headers: {
+              'Authorization': `Bearer ${token}`,
+              'Content-Type': 'application/json'
+            }
+          });
+          if (!res.ok) {
+            activationCodesIndexLoaded = false;
+            consumedActivationCodesIndex = new Map();
+            return consumedActivationCodesIndex;
+          }
+          const data = await res.json().catch(() => ({}));
+          if (data && data.success && Array.isArray(data.items)) {
+            activationCodesList = data.items;
+            consumedActivationCodesIndex = buildConsumedActivationCodeIndex(data.items);
+            activationCodesIndexLoaded = true;
+          } else {
+            activationCodesIndexLoaded = false;
+            consumedActivationCodesIndex = new Map();
+          }
+        } catch (err) {
+          console.warn('No se pudo cruzar relación con activation_codes:', err);
+          activationCodesIndexLoaded = false;
+          consumedActivationCodesIndex = new Map();
+        }
+        return consumedActivationCodesIndex;
+      })();
+
+      try {
+        return await activationCodesIndexPromise;
+      } finally {
+        activationCodesIndexPromise = null;
+      }
+    }
+
+    function classifyMerchantActivationMethod(m) {
+      const rawDate = m?.registered_at || m?.created_at || null;
+      const candidateIds = [m?.installation_id, m?.id]
+        .filter(v => typeof v === 'string' && v.trim() !== '')
+        .map(v => v.trim());
+
+      // 1. Evidencia explícita persistida directamente en el registro de comercio
+      const explicit = String(m?.activation_method || m?.activation_source || '').trim().toLowerCase();
+      if (explicit === 'individual_code' || explicit === 'activation_code') {
+        return {
+          method: 'individual_code',
+          label: 'Código individual',
+          dateIso: rawDate,
+          tooltip: 'Activación registrada por código individual'
+        };
+      }
+      if (explicit === 'master_key') {
+        return {
+          method: 'master_key',
+          label: 'Clave maestra',
+          dateIso: rawDate,
+          tooltip: 'Activación registrada mediante clave maestra'
+        };
+      }
+      if (explicit === 'preexisting' || explicit === 'legacy') {
+        return {
+          method: 'preexisting',
+          label: 'Preexistente',
+          dateIso: rawDate,
+          tooltip: 'Comercio registrado previamente al sistema de códigos individuales'
+        };
+      }
+
+      // 2. Ante fallo de consulta de activation-codes/list, no inventar clasificaciones
+      if (!activationCodesIndexLoaded) {
+        return {
+          method: 'unknown',
+          label: 'No identificado',
+          dateIso: rawDate,
+          tooltip: 'No se pudo consultar el historial de códigos de activación para verificar el método'
+        };
+      }
+
+      // 3. Evidencia directa: código individual consumido en activation_codes
+      if (consumedActivationCodesIndex instanceof Map && consumedActivationCodesIndex.size > 0) {
+        for (const cid of candidateIds) {
+          if (consumedActivationCodesIndex.has(cid)) {
+            const rec = consumedActivationCodesIndex.get(cid);
+            return {
+              method: 'individual_code',
+              label: 'Código individual',
+              dateIso: rec.consumed_at || rawDate,
+              tooltip: 'Activado mediante código individual verificado en activation_codes'
+            };
+          }
+        }
+      }
+
+      // 4. Evidencia temporal verificable: alta estrictamente anterior a la habilitación real de activation-codes en producción (2026-12-09T01:20:11.847Z)
+      const regMs = rawDate ? Date.parse(rawDate) : NaN;
+      if (!Number.isNaN(regMs) && regMs < ACTIVATION_CODES_PRODUCTION_ENABLED_AT_MS) {
+        return {
+          method: 'preexisting',
+          label: 'Preexistente',
+          dateIso: rawDate,
+          tooltip: 'Comercio registrado antes de la habilitación de códigos individuales en producción (08/12/2026 22:20 ART)'
+        };
+      }
+
+      // 5. Sin evidencia suficiente: nunca inventar clasificación
+      return {
+        method: 'unknown',
+        label: 'No identificado',
+        dateIso: rawDate,
+        tooltip: 'Sin evidencia suficiente en base de datos para determinar el método de activación'
+      };
+    }
+
+    function classifyMerchantStatus(rawStatus) {
+      const s = String(rawStatus ?? '').trim().toLowerCase();
+      if (s === 'active' || s === 'activo' || s === 'activa') {
+        return { key: 'active', label: 'Activo' };
+      }
+      if (s === 'inactive' || s === 'inactivo' || s === 'inactiva' || s === 'revoked' || s === 'suspended' || s === 'disabled') {
+        return { key: 'inactive', label: 'Inactivo' };
+      }
+      if (s === 'pending' || s === 'pendiente') {
+        return { key: 'pending', label: 'Pendiente' };
+      }
+      return { key: 'pending', label: 'Pendiente' };
+    }
+
+    function isTestMerchantRecord(m) {
+      return Boolean(m && m.is_test === true);
+    }
+
+    function formatMerchantArgDateTime(iso) {
+      if (!iso) return null;
+      try {
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return null;
+        const parts = new Intl.DateTimeFormat('es-AR', {
+          timeZone: 'America/Argentina/Buenos_Aires',
+          day: '2-digit',
+          month: '2-digit',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false
+        }).formatToParts(d);
+        const get = (t) => parts.find(p => p.type === t)?.value || '';
+        return `${get('day')}/${get('month')}/${get('year')} ${get('hour')}:${get('minute')}`;
+      } catch (_) {
+        return String(iso).slice(0, 16);
+      }
+    }
 
     async function loadMerchants() {
       const config = JSON.parse(localStorage.getItem('kioscoprox_ad_config') || '{}');
@@ -7354,14 +7775,18 @@
       try {
         const baseUrl = supabaseUrl.replace(/\/rest\/v1\/?$/, '').replace(/\/$/, '');
         const endpoint = `${baseUrl}/rest/v1/merchants?select=*`;
-        const res = await fetch(endpoint, {
-          headers: {
-            'apikey': supabaseKey,
-            'Authorization': `Bearer ${typeof authSession !== 'undefined' && authSession ? authSession.access_token : supabaseKey}`
-          }
-        });
-        if (res.ok) {
-          merchantsList = await res.json();
+        const [resResult] = await Promise.allSettled([
+          fetch(endpoint, {
+            headers: {
+              'apikey': supabaseKey,
+              'Authorization': `Bearer ${typeof authSession !== 'undefined' && authSession ? authSession.access_token : supabaseKey}`
+            }
+          }),
+          loadConsumedActivationCodesIndex(true),
+          resolveLatestStableAppVersion(baseUrl, supabaseKey)
+        ]);
+        if (resResult.status === 'fulfilled' && resResult.value && resResult.value.ok) {
+          merchantsList = await resResult.value.json();
           populateMerchantGeoOptions();
           filterMerchants();
         }
@@ -7376,12 +7801,13 @@
       if (!provSelect) return;
 
       const currentProv = provSelect.value || 'all';
+      const commercialMerchants = merchantsList.filter(m => !isTestMerchantRecord(m));
 
-      // Agrupación geográfica
+      // Agrupación geográfica comercial (excluye estrictamente comercios QA)
       const geoMap = {};
       let noGeoCount = 0;
 
-      merchantsList.forEach(m => {
+      commercialMerchants.forEach(m => {
         const provName = (m.province_name && m.province_name.trim()) ? m.province_name.trim() : (m.province_code ? m.province_code.trim() : null);
         const cityName = (m.city_name && m.city_name.trim()) ? m.city_name.trim() : ((m.city && m.city.trim() && m.city.toLowerCase() !== 'argentina') ? m.city.trim() : null);
 
@@ -7419,18 +7845,24 @@
       populateMerchantCityOptions();
       populateMerchantInstallerOptions();
 
-      // Renderizar resumen geográfico interactivo
+      // Renderizar resumen geográfico interactivo (solo comercios comerciales)
       if (geoSummary) {
-        let summaryHtml = '<span style="font-size: 12px; font-weight: 700; color: #94a3b8; display: inline-flex; align-items: center; gap: 6px;"><i data-lucide="map-pin" style="width: 14px; height: 14px; color: #38bdf8;"></i> Distribución:</span>';
+        let summaryHtml = '<span style="font-size: 12px; font-weight: 700; color: #94a3b8; display: inline-flex; align-items: center; gap: 6px;"><i data-lucide="map-pin" style="width: 14px; height: 14px; color: #38bdf8;"></i> Distribución comercial:</span>';
         
         Object.keys(geoMap).sort().forEach(pName => {
           const pData = geoMap[pName];
           const citiesDetail = Object.entries(pData.cities).map(([c, count]) => `${c}: ${count}`).join(', ');
-          summaryHtml += `<div class="geo-chip" onclick="quickFilterMerchantGeo('${pName}', 'all')" title="${citiesDetail}"><b>${pName}:</b> ${pData.count} <span style="color:#94a3b8; font-size:11px;">(${citiesDetail})</span></div>`;
+          const safeProv = escapeMerchantHtml(pName);
+          const safeCities = escapeMerchantHtml(citiesDetail);
+          summaryHtml += `<div class="geo-chip" data-geo-prov="${safeProv}" onclick="quickFilterMerchantGeo(this.dataset.geoProv, 'all')" title="${safeCities}"><b>${safeProv}:</b> ${pData.count} <span style="color:#94a3b8; font-size:11px;">(${safeCities})</span></div>`;
         });
 
         if (noGeoCount > 0) {
           summaryHtml += `<div class="geo-chip" onclick="quickFilterMerchantGeo('__none__', 'all')" title="Comercios con registros previos o sin provincia indicada"><b>Otras / Sin prov:</b> ${noGeoCount}</div>`;
+        }
+
+        if (Object.keys(geoMap).length === 0 && noGeoCount === 0) {
+          summaryHtml += '<span style="font-size: 12px; color: #64748b;">Sin comercios comerciales registrados</span>';
         }
 
         geoSummary.innerHTML = summaryHtml;
@@ -7447,10 +7879,11 @@
       if (!instSelect) return;
 
       const currentVal = instSelect.value || 'all';
+      const commercialMerchants = merchantsList.filter(m => !isTestMerchantRecord(m));
       const installerMap = new Map();
       let noInstallerCount = 0;
 
-      merchantsList.forEach(m => {
+      commercialMerchants.forEach(m => {
         const inst = (m.installer && m.installer.trim()) ? m.installer.trim() : null;
         if (!inst) {
           noInstallerCount++;
@@ -7486,10 +7919,11 @@
 
       const currentCity = citySelect.value || 'all';
       const selProv = provSelect ? provSelect.value : 'all';
+      const commercialMerchants = merchantsList.filter(m => !isTestMerchantRecord(m));
 
       const citiesMap = new Map();
 
-      merchantsList.forEach(m => {
+      commercialMerchants.forEach(m => {
         const provName = (m.province_name && m.province_name.trim()) ? m.province_name.trim() : (m.province_code ? m.province_code.trim() : null);
         const isNone = !provName;
 
@@ -7538,43 +7972,78 @@
       currentMerchantFilter = filterType;
       document.querySelectorAll('#view-merchants .filter-pill').forEach(p => p.classList.remove('active'));
       if (btn) btn.classList.add('active');
+
+      // Al consultar Pruebas QA, limpiar visualmente filtros comerciales (provincia/ciudad/técnico)
+      // para que nunca impidan visualizar registros QA
+      if (filterType === 'qa') {
+        const provSelect = document.getElementById('filter-merchant-province');
+        const citySelect = document.getElementById('filter-merchant-city');
+        const instSelect = document.getElementById('filter-merchant-installer');
+        if (provSelect) provSelect.value = 'all';
+        if (citySelect) citySelect.value = 'all';
+        if (instSelect) instSelect.value = 'all';
+        populateMerchantCityOptions();
+        syncPickerButton('filter-merchant-province');
+        syncPickerButton('filter-merchant-city');
+        syncPickerButton('filter-merchant-installer');
+      }
+
       filterMerchants();
     }
 
-    function filterMerchants() {
-      const LATEST_APP_VERSION = '1.3.9';
+    function syncMerchantCounters(sourceList) {
+      updateStableVersionFilterLabel();
+      const list = Array.isArray(sourceList) ? sourceList : [];
       const mCounts = {
-        all: merchantsList.length,
+        all: 0,
         active: 0,
+        inactive: 0,
+        pending: 0,
         pro: 0,
         basic: 0,
         updated: 0,
-        outdated: 0
+        outdated: 0,
+        unknownVersion: 0,
+        qa: 0
       };
 
-      merchantsList.forEach(m => {
-        const isAct = (m.status || 'active') === 'active';
-        const isPro = (m.plan || '').toLowerCase() === 'pro';
-        const verStr = m.app_version ? (m.app_version.startsWith('v') ? m.app_version : 'v' + m.app_version) : 'v1.0.0';
-        const isUp = verStr.includes(LATEST_APP_VERSION) || verStr >= 'v1.3.9';
+      list.forEach(m => {
+        if (isTestMerchantRecord(m)) {
+          mCounts.qa++;
+          return;
+        }
+        mCounts.all++;
 
-        if (isAct) mCounts.active++;
+        const st = classifyMerchantStatus(m.status);
+        if (st.key === 'active') mCounts.active++;
+        else if (st.key === 'inactive') mCounts.inactive++;
+        else mCounts.pending++;
+
+        const isPro = (m.plan || '').trim().toLowerCase() === 'pro';
         if (isPro) mCounts.pro++; else mCounts.basic++;
-        if (isUp) mCounts.updated++; else mCounts.outdated++;
+
+        const ver = classifyMerchantVersion(m.app_version, currentStableAppVersion);
+        if (ver.category === 'updated') mCounts.updated++;
+        else if (ver.category === 'outdated') mCounts.outdated++;
+        else if (ver.category === 'unknown') mCounts.unknownVersion++;
       });
 
-      const elMAll = document.getElementById('count-merchants-all');
-      if (elMAll) elMAll.innerText = mCounts.all;
-      const elMAct = document.getElementById('count-merchants-active');
-      if (elMAct) elMAct.innerText = mCounts.active;
-      const elMPro = document.getElementById('count-merchants-pro');
-      if (elMPro) elMPro.innerText = mCounts.pro;
-      const elMBas = document.getElementById('count-merchants-basic');
-      if (elMBas) elMBas.innerText = mCounts.basic;
-      const elMUp = document.getElementById('count-merchants-updated');
-      if (elMUp) elMUp.innerText = mCounts.updated;
-      const elMOut = document.getElementById('count-merchants-outdated');
-      if (elMOut) elMOut.innerText = mCounts.outdated;
+      const setCount = (id, val) => { const el = document.getElementById(id); if (el) el.innerText = val; };
+      setCount('count-merchants-all', mCounts.all);
+      setCount('count-merchants-active', mCounts.active);
+      setCount('count-merchants-inactive', mCounts.inactive);
+      setCount('count-merchants-pending', mCounts.pending);
+      setCount('count-merchants-pro', mCounts.pro);
+      setCount('count-merchants-basic', mCounts.basic);
+      setCount('count-merchants-updated', mCounts.updated);
+      setCount('count-merchants-outdated', mCounts.outdated);
+      setCount('count-merchants-unknown-version', mCounts.unknownVersion);
+      setCount('count-merchants-qa', mCounts.qa);
+      return mCounts;
+    }
+
+    function filterMerchants() {
+      const mCounts = syncMerchantCounters(merchantsList);
 
       const query = (document.getElementById('merchant-search-input')?.value || '').toLowerCase().trim();
       const provFilter = document.getElementById('filter-merchant-province')?.value || 'all';
@@ -7582,35 +8051,50 @@
       const installerFilter = document.getElementById('filter-merchant-installer')?.value || 'all';
 
       const filtered = merchantsList.filter(m => {
-        const isAct = (m.status || 'active') === 'active';
-        const isPro = (m.plan || '').toLowerCase() === 'pro';
-        const verStr = m.app_version ? (m.app_version.startsWith('v') ? m.app_version : 'v' + m.app_version) : 'v1.0.0';
-        const isUp = verStr.includes(LATEST_APP_VERSION) || verStr >= 'v1.3.8';
+        const isQa = isTestMerchantRecord(m);
 
-        if (currentMerchantFilter === 'active' && !isAct) return false;
-        if (currentMerchantFilter === 'pro' && !isPro) return false;
-        if (currentMerchantFilter === 'basic' && isPro) return false;
-        if (currentMerchantFilter === 'updated' && !isUp) return false;
-        if (currentMerchantFilter === 'outdated' && isUp) return false;
-
-        if (installerFilter !== 'all') {
-          const inst = (m.installer && m.installer.trim()) ? m.installer.trim() : '';
-          if (installerFilter === '__none__') {
-            if (inst) return false;
-          } else {
-            if (!inst || inst.toLowerCase() !== installerFilter.toLowerCase()) return false;
-          }
+        // Separación estricta: vista comercial excluye QA; filtro 'qa' muestra solo QA
+        if (currentMerchantFilter === 'qa') {
+          if (!isQa) return false;
+        } else {
+          if (isQa) return false;
         }
 
-        const provName = (m.province_name && m.province_name.trim()) ? m.province_name.trim() : (m.province_code ? m.province_code.trim() : null);
-        const cityName = (m.city_name && m.city_name.trim()) ? m.city_name.trim() : ((m.city && m.city.trim() && m.city.toLowerCase() !== 'argentina') ? m.city.trim() : null);
+        const st = classifyMerchantStatus(m.status);
+        const isPro = (m.plan || '').trim().toLowerCase() === 'pro';
+        const ver = classifyMerchantVersion(m.app_version, currentStableAppVersion);
 
-        if (provFilter === '__none__' && provName) return false;
-        if (provFilter !== 'all' && provFilter !== '__none__' && provName !== provFilter) return false;
+        if (currentMerchantFilter === 'active' && st.key !== 'active') return false;
+        if (currentMerchantFilter === 'inactive' && st.key !== 'inactive') return false;
+        if (currentMerchantFilter === 'pending' && st.key !== 'pending') return false;
+        if (currentMerchantFilter === 'pro' && !isPro) return false;
+        if (currentMerchantFilter === 'basic' && isPro) return false;
+        if (currentMerchantFilter === 'updated' && ver.category !== 'updated') return false;
+        if (currentMerchantFilter === 'outdated' && ver.category !== 'outdated') return false;
+        if (currentMerchantFilter === 'unknown_version' && ver.category !== 'unknown') return false;
 
-        if (cityFilter !== 'all') {
-          const effectiveCity = cityName || (!provName ? 'Sin especificar' : 'Otras localidades');
-          if (effectiveCity !== cityFilter) return false;
+        // Los desplegables de provincia, ciudad y técnico reflejan exclusivamente población comercial;
+        // al consultar Pruebas QA no deben impedir visualizar registros QA.
+        if (currentMerchantFilter !== 'qa') {
+          if (installerFilter !== 'all') {
+            const inst = (m.installer && m.installer.trim()) ? m.installer.trim() : '';
+            if (installerFilter === '__none__') {
+              if (inst) return false;
+            } else {
+              if (!inst || inst.toLowerCase() !== installerFilter.toLowerCase()) return false;
+            }
+          }
+
+          const provName = (m.province_name && m.province_name.trim()) ? m.province_name.trim() : (m.province_code ? m.province_code.trim() : null);
+          const cityName = (m.city_name && m.city_name.trim()) ? m.city_name.trim() : ((m.city && m.city.trim() && m.city.toLowerCase() !== 'argentina') ? m.city.trim() : null);
+
+          if (provFilter === '__none__' && provName) return false;
+          if (provFilter !== 'all' && provFilter !== '__none__' && provName !== provFilter) return false;
+
+          if (cityFilter !== 'all') {
+            const effectiveCity = cityName || (!provName ? 'Sin especificar' : 'Otras localidades');
+            if (effectiveCity !== cityFilter) return false;
+          }
         }
 
         if (query) {
@@ -7622,17 +8106,20 @@
           const addressMatch = (m.address || '').toLowerCase().includes(query);
           const installerMatch = (m.installer || '').toLowerCase().includes(query);
           const versionMatch = (m.app_version || '').toLowerCase().includes(query);
-          if (!idMatch && !nameMatch && !phoneMatch && !provMatch && !cityMatch && !addressMatch && !installerMatch && !versionMatch) return false;
+          const reasonMatch = (m.test_reason || '').toLowerCase().includes(query);
+          if (!idMatch && !nameMatch && !phoneMatch && !provMatch && !cityMatch && !addressMatch && !installerMatch && !versionMatch && !reasonMatch) return false;
         }
         return true;
       });
 
       const headerCounter = document.getElementById('merchants-header-counter');
       if (headerCounter) {
-        if (filtered.length !== merchantsList.length) {
-          headerCounter.innerText = `${filtered.length} de ${merchantsList.length} comercios`;
+        if (currentMerchantFilter === 'qa') {
+          headerCounter.innerText = `${filtered.length} ${filtered.length === 1 ? 'registro QA' : 'registros QA'} (excluido de métricas comerciales)`;
+        } else if (filtered.length !== mCounts.all) {
+          headerCounter.innerText = `${filtered.length} de ${mCounts.all} comercios comerciales`;
         } else {
-          headerCounter.innerText = `${merchantsList.length} ${merchantsList.length === 1 ? 'comercio' : 'comercios'} registrados`;
+          headerCounter.innerText = `${mCounts.all} ${mCounts.all === 1 ? 'comercio' : 'comercios'} registrados`;
         }
       }
 
@@ -7640,48 +8127,18 @@
     }
 
     function renderMerchants(merchants) {
-        // Asegurar que los contadores se sincronicen siempre
+        // Asegurar que los contadores comerciales se sincronicen siempre
         const sourceList = (merchantsList && merchantsList.length > 0) ? merchantsList : (merchants || []);
-        const LATEST_APP_VERSION = '1.3.9';
-        const mCounts = {
-          all: sourceList.length,
-          active: 0,
-          pro: 0,
-          basic: 0,
-          updated: 0,
-          outdated: 0
-        };
-
-        sourceList.forEach(m => {
-          const isAct = (m.status || 'active') === 'active';
-          const isPro = (m.plan || '').toLowerCase() === 'pro';
-          const verStr = m.app_version ? (m.app_version.startsWith('v') ? m.app_version : 'v' + m.app_version) : 'v1.0.0';
-          const isUp = verStr.includes(LATEST_APP_VERSION) || verStr >= 'v1.3.9';
-
-          if (isAct) mCounts.active++;
-          if (isPro) mCounts.pro++; else mCounts.basic++;
-          if (isUp) mCounts.updated++; else mCounts.outdated++;
-        });
-
-        const elMAll = document.getElementById('count-merchants-all');
-        if (elMAll) elMAll.innerText = mCounts.all;
-        const elMAct = document.getElementById('count-merchants-active');
-        if (elMAct) elMAct.innerText = mCounts.active;
-        const elMPro = document.getElementById('count-merchants-pro');
-        if (elMPro) elMPro.innerText = mCounts.pro;
-        const elMBas = document.getElementById('count-merchants-basic');
-        if (elMBas) elMBas.innerText = mCounts.basic;
-        const elMUp = document.getElementById('count-merchants-updated');
-        if (elMUp) elMUp.innerText = mCounts.updated;
-        const elMOut = document.getElementById('count-merchants-outdated');
-        if (elMOut) elMOut.innerText = mCounts.outdated;
+        const mCounts = syncMerchantCounters(sourceList);
 
         const headerCounter = document.getElementById('merchants-header-counter');
         if (headerCounter) {
-          if (merchants && merchants.length !== sourceList.length) {
-            headerCounter.innerText = `${merchants.length} de ${sourceList.length} comercios`;
+          if (currentMerchantFilter === 'qa') {
+            headerCounter.innerText = `${(merchants || []).length} ${(merchants || []).length === 1 ? 'registro QA' : 'registros QA'} (excluido de métricas comerciales)`;
+          } else if (merchants && merchants.length !== mCounts.all) {
+            headerCounter.innerText = `${merchants.length} de ${mCounts.all} comercios comerciales`;
           } else {
-            headerCounter.innerText = `${sourceList.length} ${sourceList.length === 1 ? 'comercio' : 'comercios'} registrados`;
+            headerCounter.innerText = `${mCounts.all} ${mCounts.all === 1 ? 'comercio' : 'comercios'} registrados`;
           }
         }
 
@@ -7690,7 +8147,10 @@
         tbody.innerHTML = '';
 
         if (!merchants || merchants.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:32px; color:var(--text-muted);">No hay comercios registrados aún.</td></tr>';
+          const emptyMsg = currentMerchantFilter === 'qa'
+            ? 'No hay comercios marcados como Prueba QA con los filtros actuales.'
+            : 'No hay comercios comerciales que coincidan con los filtros actuales.';
+          tbody.innerHTML = `<tr><td colspan="11" style="text-align:center; padding:32px; color:var(--text-muted);">${emptyMsg}</td></tr>`;
           return;
         }
 
@@ -7698,36 +8158,29 @@
         const sorted = [...merchants].sort((a, b) => new Date(b.last_active || 0) - new Date(a.last_active || 0));
 
         sorted.forEach(m => {
-          let activationDateStr = 'Preexistente';
-          if (m.created_at) {
-            try {
-              const dAct = new Date(m.created_at);
-              const dayA = String(dAct.getDate()).padStart(2, '0');
-              const monthA = String(dAct.getMonth() + 1).padStart(2, '0');
-              const yearA = dAct.getFullYear();
-              const hA = String(dAct.getHours()).padStart(2, '0');
-              const mA = String(dAct.getMinutes()).padStart(2, '0');
-              activationDateStr = `${dayA}/${monthA}/${yearA} ${hA}:${mA}`;
-            } catch(e) {
-              activationDateStr = m.created_at.slice(0, 10);
-            }
-          }
-          let lastActive = 'Reciente';
-          if (m.last_active) {
-            try {
-              const d = new Date(m.last_active);
-              const day = d.getDate();
-              const month = d.getMonth() + 1;
-              const year = d.getFullYear();
-              const hours = String(d.getHours()).padStart(2, '0');
-              const mins = String(d.getMinutes()).padStart(2, '0');
-              lastActive = `${day}/${month}/${year} ${hours}:${mins}`;
-            } catch(e) {
-              lastActive = m.last_active;
-            }
+          const isQa = isTestMerchantRecord(m);
+          const actInfo = classifyMerchantActivationMethod(m);
+          const actDateFormatted = formatMerchantArgDateTime(actInfo.dateIso);
+
+          let actBadgeStyle = 'background: rgba(148, 163, 184, 0.14); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.25);';
+          if (actInfo.method === 'individual_code') {
+            actBadgeStyle = 'background: rgba(16, 185, 129, 0.14); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.35);';
+          } else if (actInfo.method === 'master_key') {
+            actBadgeStyle = 'background: rgba(59, 130, 246, 0.14); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.35);';
+          } else if (actInfo.method === 'preexisting') {
+            actBadgeStyle = 'background: rgba(129, 140, 248, 0.14); color: #a5b4fc; border: 1px solid rgba(129, 140, 248, 0.3);';
           }
 
-          const isPro = (m.plan || '').toLowerCase() === 'pro';
+          const activationHtml = `
+            <div style="display: inline-flex; flex-direction: column; align-items: center; gap: 2px;" title="${escapeMerchantHtml(actInfo.tooltip)}">
+              <span style="${actBadgeStyle} padding: 2px 7px; border-radius: 5px; font-size: 10.5px; font-weight: 600; white-space: nowrap;">${escapeMerchantHtml(actInfo.label)}</span>
+              ${actDateFormatted ? `<span style="font-size: 10px; color: #94a3b8; white-space: nowrap;">${escapeMerchantHtml(actDateFormatted)}</span>` : ''}
+            </div>
+          `;
+
+          const lastActive = formatMerchantArgDateTime(m.last_active) || 'Sin registros';
+
+          const isPro = (m.plan || '').trim().toLowerCase() === 'pro';
           const planBadge = isPro 
             ? '<span class="badge" style="background: linear-gradient(135deg, #10b981, #059669); color: #ffffff; font-weight: 700; padding: 3px 8px; border-radius: 6px; box-shadow: 0 2px 6px rgba(16, 185, 129, 0.35); font-size: 10.5px; letter-spacing: 0.5px;">PRO ⭐</span>'
             : '<span class="badge" style="background: rgba(148, 163, 184, 0.15); color: #94a3b8; font-weight: 600; padding: 3px 7px; border-radius: 6px; font-size: 10.5px; border: 1px solid rgba(148, 163, 184, 0.2);">Básico</span>';
@@ -7736,43 +8189,79 @@
           const cityStr = m.city_name || (m.city && m.city.toLowerCase() !== 'argentina' ? m.city : '') || 'Sin especificar';
           const cleanPhone = m.phone ? String(m.phone).replace(/\D/g, '') : '';
           const phoneHtml = cleanPhone 
-            ? '<a href="https://api.whatsapp.com/send?phone=' + cleanPhone + '" target="_blank" style="color: #10b981; text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; font-size: 12px;">📱 ' + m.phone + '</a>' 
+            ? '<a href="https://api.whatsapp.com/send?phone=' + cleanPhone + '" target="_blank" rel="noopener noreferrer" style="color: #10b981; text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; font-size: 12px;">📱 ' + escapeMerchantHtml(m.phone) + '</a>' 
             : '<span style="color: var(--text-muted);">-</span>';
 
-          const LATEST_APP_VERSION = '1.3.9';
-          const verStr = m.app_version ? (m.app_version.startsWith('v') ? m.app_version : 'v' + m.app_version) : 'v1.0.0';
-          const isUpToDate = verStr.includes(LATEST_APP_VERSION) || verStr >= 'v1.3.9';
-          const versionBadge = isUpToDate
-            ? `<span style="background: rgba(16, 185, 129, 0.12); color: #10b981; padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: 600;">${verStr}</span>`
-            : `<span style="background: rgba(245, 158, 11, 0.12); color: #f59e0b; padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: 600;" title="Instalación con versión previa (${verStr}) - Requiere v${LATEST_APP_VERSION}">${verStr} ⚠️</span>`;
+          const verInfo = classifyMerchantVersion(m.app_version, currentStableAppVersion);
+          let versionBadge = '';
+          if (verInfo.category === 'updated') {
+            versionBadge = `<span style="background: rgba(16, 185, 129, 0.12); color: #10b981; padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: 600;" title="Actualizado — Versión comercial estable vigente (${escapeMerchantHtml(verInfo.referenceDisplay)})">${escapeMerchantHtml(verInfo.display)}</span>`;
+          } else if (verInfo.category === 'ahead') {
+            versionBadge = `<span style="background: rgba(56, 189, 248, 0.14); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3); padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: 600;" title="Versión superior a la estable vigente (${escapeMerchantHtml(verInfo.referenceDisplay)}) — No se asume canal comercial ni de pruebas">${escapeMerchantHtml(verInfo.display)} ↑</span>`;
+          } else if (verInfo.category === 'outdated') {
+            versionBadge = `<span style="background: rgba(245, 158, 11, 0.12); color: #f59e0b; padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: 600;" title="Versión previa (${escapeMerchantHtml(verInfo.display)}) — Estable vigente: ${escapeMerchantHtml(verInfo.referenceDisplay)}">${escapeMerchantHtml(verInfo.display)} ⚠️</span>`;
+          } else if (verInfo.category === 'prerelease') {
+            versionBadge = `<span style="background: rgba(168, 85, 247, 0.14); color: #c084fc; padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: 600;" title="Versión de prueba / prerelease (${escapeMerchantHtml(verInfo.display)}) — Estable vigente: ${escapeMerchantHtml(verInfo.referenceDisplay)}">${escapeMerchantHtml(verInfo.display)} 🧪</span>`;
+          } else {
+            versionBadge = `<span style="background: rgba(148, 163, 184, 0.12); color: #94a3b8; padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: 600;" title="Versión desconocida: no informada o con formato inválido">Desconocida</span>`;
+          }
 
-          const statusBadge = (m.status || 'active') === 'active'
-            ? '<span style="color: #10b981; font-weight: 600; font-size: 11px; display: inline-flex; align-items: center; gap: 4px;">● Activo</span>'
-            : '<span style="color: #94a3b8; font-weight: 600; font-size: 11px;">● Pendiente</span>';
+          const statusInfo = classifyMerchantStatus(m.status);
+          let statusBadge = '<span style="color: #f59e0b; font-weight: 600; font-size: 11px; display: inline-flex; align-items: center; gap: 4px;">● Pendiente</span>';
+          if (statusInfo.key === 'active') {
+            statusBadge = '<span style="color: #10b981; font-weight: 600; font-size: 11px; display: inline-flex; align-items: center; gap: 4px;">● Activo</span>';
+          } else if (statusInfo.key === 'inactive') {
+            statusBadge = '<span style="color: #f87171; font-weight: 600; font-size: 11px; display: inline-flex; align-items: center; gap: 4px;">● Inactivo</span>';
+          }
+
+          const qaTooltipParts = ['Comercio de prueba QA (excluido de indicadores comerciales y métricas)'];
+          if (m.test_reason) qaTooltipParts.push(`Motivo: ${m.test_reason}`);
+          const qaMarkedFmt = formatMerchantArgDateTime(m.test_marked_at);
+          if (qaMarkedFmt) qaTooltipParts.push(`Marcado: ${qaMarkedFmt}`);
+          const qaBadgeHtml = isQa
+            ? `<span style="display: inline-block; margin-top: 3px; background: rgba(168, 85, 247, 0.18); color: #d8b4fe; border: 1px solid rgba(168, 85, 247, 0.4); padding: 1px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; letter-spacing: 0.02em;" title="${escapeMerchantHtml(qaTooltipParts.join(' · '))}">🧪 Prueba QA</span>`
+            : '';
+
+          const safeId = escapeMerchantHtml(m.id);
+          const safeIdJs = String(m.id || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+          const safeName = escapeMerchantHtml(m.name || 'Sin Nombre');
+          const safeInstaller = m.installer ? escapeMerchantHtml(m.installer) : '';
+          const safeProv = escapeMerchantHtml(provStr);
+          const safeCity = escapeMerchantHtml(cityStr);
+
+          const deleteBtnHtml = isQa
+            ? `<button class="btn btn-outline" disabled style="padding: 4px 6px; font-size: 11px; border-radius: 6px; color: #64748b; border-color: rgba(100, 116, 139, 0.3); opacity: 0.55; cursor: not-allowed;" title="Registro QA protegido para auditoría (no eliminar)">
+                 <i data-lucide="shield-check" style="width:13px; height:13px;"></i>
+               </button>`
+            : `<button class="btn btn-outline" style="padding: 4px 6px; font-size: 11px; border-radius: 6px; color: #ef4444; border-color: rgba(239, 68, 68, 0.4);" onclick="confirmDeleteMerchant('${safeIdJs}')" title="Eliminar registro">
+                 <i data-lucide="trash-2" style="width:13px; height:13px;"></i>
+               </button>`;
 
           const tr = document.createElement('tr');
+          if (isQa) {
+            tr.style.background = 'rgba(168, 85, 247, 0.04)';
+          }
           tr.innerHTML = `
-            <td style="white-space: nowrap;"><code style="background: rgba(59, 130, 246, 0.12); color: #60a5fa; padding: 2px 6px; border-radius: 4px; font-weight: 700; font-size: 11px;">${m.id}</code></td>
-            <td style="max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-              <strong style="color: var(--text); font-size: 13px;" title="${m.name || 'Sin Nombre'}">${m.name || 'Sin Nombre'}</strong>
-              ${m.installer ? `<div style="font-size: 10.5px; color: #38bdf8; display: flex; align-items: center; gap: 3px; margin-top: 2px;" title="Técnico instalador: ${m.installer}">👨‍🔧 ${m.installer}</div>` : ''}
+            <td style="white-space: nowrap;"><code style="background: rgba(59, 130, 246, 0.12); color: #60a5fa; padding: 2px 6px; border-radius: 4px; font-weight: 700; font-size: 11px;">${safeId}</code></td>
+            <td style="max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+              <strong style="color: var(--text); font-size: 13px;" title="${safeName}">${safeName}</strong>
+              ${qaBadgeHtml ? `<div>${qaBadgeHtml}</div>` : ''}
+              ${safeInstaller ? `<div style="font-size: 10.5px; color: #38bdf8; display: flex; align-items: center; gap: 3px; margin-top: 2px;" title="Técnico instalador: ${safeInstaller}">👨‍🔧 ${safeInstaller}</div>` : ''}
             </td>
             <td style="text-align: center; white-space: nowrap;">${planBadge}</td>
             <td style="white-space: nowrap;">${phoneHtml}</td>
-            <td style="font-size: 12px; color: #cbd5e1; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${provStr}">${provStr}</td>
-            <td style="font-size: 12px; color: var(--text-muted); max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${cityStr}">${cityStr}</td>
-            <td style="text-align: center; font-size: 11px; color: #a5b4fc; white-space: nowrap;" title="Fecha de primera activación">${activationDateStr}</td>
+            <td style="font-size: 12px; color: #cbd5e1; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${safeProv}">${safeProv}</td>
+            <td style="font-size: 12px; color: var(--text-muted); max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${safeCity}">${safeCity}</td>
+            <td style="text-align: center; white-space: nowrap;">${activationHtml}</td>
             <td style="text-align: center; white-space: nowrap;">${versionBadge}</td>
-            <td style="font-size: 11.5px; color: var(--text-muted); white-space: nowrap;">${lastActive}</td>
+            <td style="font-size: 11.5px; color: var(--text-muted); white-space: nowrap;">${escapeMerchantHtml(lastActive)}</td>
             <td style="text-align: center; white-space: nowrap;">${statusBadge}</td>
             <td style="text-align: center; white-space: nowrap;">
               <div style="display: inline-flex; gap: 4px; align-items: center; justify-content: center;">
-                <button class="btn btn-outline" style="padding: 4px 6px; font-size: 11px; border-radius: 6px;" onclick="openEditMerchantModal('${m.id}')" title="Editar comercio">
+                <button class="btn btn-outline" style="padding: 4px 6px; font-size: 11px; border-radius: 6px;" onclick="openEditMerchantModal('${safeIdJs}')" title="Editar comercio">
                   <i data-lucide="edit-2" style="width:13px; height:13px;"></i>
                 </button>
-                <button class="btn btn-outline" style="padding: 4px 6px; font-size: 11px; border-radius: 6px; color: #ef4444; border-color: rgba(239, 68, 68, 0.4);" onclick="confirmDeleteMerchant('${m.id}')" title="Eliminar registro">
-                  <i data-lucide="trash-2" style="width:13px; height:13px;"></i>
-                </button>
+                ${deleteBtnHtml}
               </div>
             </td>
           `;
@@ -7845,11 +8334,15 @@
 
     async function confirmDeleteMerchant(id) {
       const m = merchantsList.find(x => x.id === id);
+      if (isTestMerchantRecord(m)) {
+        alert('Este comercio está marcado como Prueba QA para auditoría histórica y no puede eliminarse desde esta vista.');
+        return;
+      }
       const name = m?.name || id;
       if (!confirm(`¿Estás seguro de eliminar el registro del comercio "${name}" (${id})?`)) return;
 
       merchantsList = merchantsList.filter(x => x.id !== id);
-      populateMerchantInstallerOptions();
+      populateMerchantGeoOptions();
       filterMerchants();
 
       const config = JSON.parse(localStorage.getItem('kioscoprox_ad_config') || '{}');
@@ -7905,7 +8398,9 @@
         if (merchantsList.length === 0) {
           loadMerchants();
         } else {
-          renderMerchants(merchantsList);
+          filterMerchants();
+          // Refrescar índice de códigos en segundo plano para reflejar códigos recién consumidos
+          loadConsumedActivationCodesIndex(true).then(() => filterMerchants());
         }
       } else if (tabName === 'distributors') {
         document.getElementById('tab-title').innerText = 'Directorio de Distribuidores';
@@ -11756,7 +12251,10 @@
           throw new Error(data.error || `Error HTTP ${res.status} al consultar códigos.`);
         }
         activationCodesList = Array.isArray(data.items) ? data.items : [];
+        consumedActivationCodesIndex = buildConsumedActivationCodeIndex(activationCodesList);
+        activationCodesIndexLoaded = true;
         updateActivationCounters(activationCodesList);
+        if (Array.isArray(merchantsList) && merchantsList.length > 0) filterMerchants();
         renderActivationCodesTable();
       } catch (err) {
         if (statusBox) {
@@ -11975,8 +12473,11 @@
 
         if (data.record) {
           activationCodesList = [data.record, ...activationCodesList.filter(x => x.id !== data.record.id)];
+          consumedActivationCodesIndex = buildConsumedActivationCodeIndex(activationCodesList);
+          activationCodesIndexLoaded = true;
           updateActivationCounters(activationCodesList);
           renderActivationCodesTable();
+          if (Array.isArray(merchantsList) && merchantsList.length > 0) filterMerchants();
         }
       } catch (err) {
         if (errEl) {
