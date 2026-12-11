@@ -18,6 +18,7 @@ const KEYS = {
 import { NICHES } from '../utils/mockData';
 import { generate5MonthsDemoData } from '../utils/demoDataGenerator';
 import { getInstallationId, isValidProLicense, saveCommerceProfile, getCommerceProfile } from '../services/installationService';
+import { sanitizeQuantityForUnit } from '../utils/unitFormat';
 
 export { isValidProLicense };
 
@@ -79,7 +80,7 @@ export const useKiosco = () => {
       isActivated: false,
       isOnboarded: false,
       storeName: '',
-      cuit: '20-12345678-9',
+      cuit: '',
       country: 'Argentina',
       businessType: 'kiosco',
       plan: 'Básico',
@@ -322,7 +323,8 @@ export const useKiosco = () => {
 
       return prev.map(p => {
         if (deductions[p.id]) {
-          return { ...p, stock: Math.max(0, p.stock - deductions[p.id]) };
+          const nextStock = Math.max(0, p.stock - deductions[p.id]);
+          return { ...p, stock: sanitizeQuantityForUnit(nextStock, p.unitType) };
         }
         return p;
       });
@@ -415,7 +417,7 @@ export const useKiosco = () => {
 
           return { 
             ...p, 
-            stock: currentStock + qtyToAdd, 
+            stock: sanitizeQuantityForUnit(currentStock + qtyToAdd, p.unitType), 
             cost: updatedCost,
             price: updatedPrice,
             margin: updatedMargin,
@@ -668,7 +670,7 @@ export const useKiosco = () => {
 
             return {
               ...p,
-              stock: currentStock,
+              stock: sanitizeQuantityForUnit(currentStock, p.unitType),
               cost: updatedCost,
               price: updatedPrice,
               margin: updatedMargin,

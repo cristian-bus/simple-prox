@@ -1,7 +1,7 @@
 export const NICHES = {
   kiosco: {
     id: 'kiosco',
-    name: 'Kiosco / Despensa',
+    name: 'Kioscos, despensas, almacenes y minimercados',
     defaultUnit: 'Unitario',
     categories: {
       "🍞 Alimentos": ["Panificados", "Galletitas", "Snacks", "Lácteos", "Fiambres"],

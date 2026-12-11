@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { Shield, KeyRound, Building2, MapPin, Phone, UserCheck, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
+import { Shield, KeyRound, Building2, MapPin, Phone, UserCheck, AlertCircle, CheckCircle2, Loader2, Eye, EyeOff } from 'lucide-react';
 import { registerMerchantRemotely } from '../services/adSyncEngine';
 import { verifyBasicActivationCertificate } from '../utils/licenseCrypto';
 import { processActivation } from '../services/activationService';
@@ -12,6 +12,7 @@ export default function ActivationGuard({ kiosco, onActivated }) {
   const [telefono, setTelefono] = useState('');
   const [instalador, setInstalador] = useState('');
   const [masterKeyInput, setMasterKeyInput] = useState('');
+  const [showActivationCode, setShowActivationCode] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const isSubmittingRef = useRef(false);
@@ -38,7 +39,7 @@ export default function ActivationGuard({ kiosco, onActivated }) {
       return;
     }
     if (!masterKeyInput.trim()) {
-      setErrorMsg('Ingresa la Clave Maestra de activación.');
+      setErrorMsg('Ingresa tu código de activación.');
       return;
     }
 
@@ -208,7 +209,7 @@ export default function ActivationGuard({ kiosco, onActivated }) {
             Activación del Sistema
           </h2>
           <p style={{ color: '#94a3b8', fontSize: '14px', margin: 0, lineHeight: 1.4 }}>
-            Para habilitar Simple ProX en este equipo, ingresa los datos del comercio y la Clave Maestra de Administrador.
+            Para habilitar Simple ProX en este equipo, ingresa los datos del comercio y tu Código de Activación.
           </p>
         </div>
 
@@ -327,13 +328,13 @@ export default function ActivationGuard({ kiosco, onActivated }) {
 
             <div>
               <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#cbd5e1', marginBottom: '6px' }}>
-                Instalado por *
+                Responsable / Tu nombre *
               </label>
               <div style={{ position: 'relative' }}>
                 <UserCheck size={18} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: '#64748b' }} />
                 <input
                   type="text"
-                  placeholder="Nombre de técnico"
+                  placeholder="Ej: Juan Pérez o técnico"
                   value={instalador}
                   onChange={e => setInstalador(e.target.value)}
                   style={{
@@ -353,19 +354,19 @@ export default function ActivationGuard({ kiosco, onActivated }) {
 
           <div>
             <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#cbd5e1', marginBottom: '6px' }}>
-              Clave Maestra de Activación *
+              Código de Activación *
             </label>
             <div style={{ position: 'relative' }}>
               <KeyRound size={18} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: '#3b82f6' }} />
               <input
-                type="password"
-                placeholder="Ingresa la clave maestra del administrador..."
+                type={showActivationCode ? 'text' : 'password'}
+                placeholder="Ej: SPX-ABCD-EFGH-JKLM-NPQR-STUV"
                 value={masterKeyInput}
                 onChange={e => setMasterKeyInput(e.target.value)}
                 autoComplete="off"
                 style={{
                   width: '100%',
-                  padding: '12px 14px 12px 42px',
+                  padding: '12px 44px 12px 42px',
                   backgroundColor: '#0f172a',
                   border: '1px solid #3b82f6',
                   borderRadius: '10px',
@@ -375,6 +376,28 @@ export default function ActivationGuard({ kiosco, onActivated }) {
                   outline: 'none'
                 }}
               />
+              <button
+                type="button"
+                onClick={() => setShowActivationCode(prev => !prev)}
+                title={showActivationCode ? 'Ocultar código' : 'Mostrar código'}
+                aria-label={showActivationCode ? 'Ocultar código de activación' : 'Mostrar código de activación'}
+                style={{
+                  position: 'absolute',
+                  right: '10px',
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  background: 'transparent',
+                  border: 'none',
+                  color: '#94a3b8',
+                  cursor: 'pointer',
+                  padding: '4px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+              >
+                {showActivationCode ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
             </div>
           </div>
 

@@ -3,6 +3,7 @@ import { enqueueOutbox, flushOutbox, getOutbox } from './syncService.js';
 import { sendTerminalRegister, getStoredTerminalToken, getTerminalSyncUrl } from './terminalIdentityService.js';
 import { getInstallationId } from './installationService.js';
 import { APP_VERSION } from '../constants/version.js';
+import { getRemoteBusinessType } from '../utils/businessTypes.js';
 
 const CACHE_KEYS = {
   CAMPAIGNS: 'kioscoprox_offers_cache',
@@ -314,7 +315,7 @@ export async function registerMerchantRemotely(merchantInfo = {}) {
     provinceCode: merchantInfo?.provinceCode || savedRegistration?.provinceCode || localBiz?.provinceCode || 'AR-D',
     provinceName: merchantInfo?.provinceName || savedRegistration?.provinceName || localBiz?.provinceName || 'San Luis',
     cityCode: merchantInfo?.cityCode || savedRegistration?.cityCode || localBiz?.cityCode || 'SL-CAPITAL',
-    businessType: merchantInfo?.businessType || localBiz?.businessType || 'kiosco',
+    businessType: getRemoteBusinessType(merchantInfo?.businessType || localBiz?.businessType || 'kiosco'),
     ip: mIp,
     appVersion: mAppVersion,
     lastActive: new Date().toISOString()

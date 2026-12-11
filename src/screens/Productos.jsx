@@ -2,6 +2,9 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Search, Filter, Download, Upload, Package, MoreHorizontal, ArrowLeft, Shuffle, Settings, Save, X, Edit2, Trash2, Plus, ChevronLeft, ChevronRight, RotateCcw, AlertTriangle, Bell, Eye, ChevronDown, Smile, CheckCircle2 } from 'lucide-react';
 import { NICHES } from '../utils/mockData';
 import * as xlsx from 'xlsx';
+import { getProductLimitForPlan, isProPlan } from '../utils/planLimits';
+import { isPetshopBusinessType, isLibreriaBusinessType } from '../utils/businessTypes';
+import { formatQuantityWithUnit, getPriceUnitFormHint, getUnitShortLabel, isDecimalStockUnit } from '../utils/unitFormat';
 
 const formatCur = (num) => `$ ${num.toLocaleString('es-AR')}`;
 
@@ -183,7 +186,7 @@ const Productos = ({ kiosco }) => {
   const [importPreviewData, setImportPreviewData] = useState(null);
   const [importRawData, setImportRawData] = useState({ headers: [], data: [] });
   const [importMapping, setImportMapping] = useState({
-    code: '', name: '', cost: '', margin: '', priceFinal: '', stock: '', stockAlert: '', category: '', subcategory: '', supplierId: '', unitType: ''
+    code: '', name: '', brand: '', cost: '', margin: '', priceFinal: '', stock: '', stockAlert: '', category: '', subcategory: '', supplierId: '', unitType: ''
   });
   const [importOptions, setImportOptions] = useState({
     updateExisting: false,
@@ -230,6 +233,7 @@ const Productos = ({ kiosco }) => {
     const exportData = products.map(p => ({
       'Nombre': p.name || '',
       'Código/SKU': p.code || p.sku || '',
+      'Marca': p.brand || '',
       'Costo': p.cost || 0,
       'Margen (%)': p.margin || 0,
       'Precio Final': p.price || p.priceFinal || 0,
@@ -275,6 +279,7 @@ const Productos = ({ kiosco }) => {
         setImportMapping({
           code: autoMap(['código', 'codigo', 'sku']),
           name: autoMap(['nombre', 'descrip']),
+          brand: autoMap(['marca', 'brand', 'fabricante']),
           cost: autoMap(['costo']),
           margin: autoMap(['margen', 'ganancia']),
           priceFinal: autoMap(['precio final', 'venta']),
@@ -383,6 +388,15 @@ const Productos = ({ kiosco }) => {
       if (importMapping.subcategory) newProd.subcategory = row[importMapping.subcategory] || 'Sin categorizar';
       else if (!isExisting) newProd.subcategory = 'Sin categorizar';
 
+      if (importMapping.brand) {
+        const importedBrand = row[importMapping.brand] !== undefined && row[importMapping.brand] !== null
+          ? String(row[importMapping.brand]).trim()
+          : '';
+        if (importedBrand !== '' || !isExisting) {
+          newProd.brand = importedBrand;
+        }
+      }
+
       if (importMapping.supplierId) newProd.supplierId = row[importMapping.supplierId] || 'Sin proveedor';
       else if (!isExisting) newProd.supplierId = 'Sin proveedor';
 
@@ -416,7 +430,7 @@ const Productos = ({ kiosco }) => {
   const confirmImport = () => {
     if (!importPreviewData) return;
 
-    const limit = kiosco.businessConfig?.plan === 'Básico' ? 1000 : 2500;
+    const limit = getProductLimitForPlan(kiosco.businessConfig?.plan);
     if (products.length + importPreviewData.nuevos > limit) {
       setAlertMessage(`No puedes importar. Excedes el límite de ${limit} productos de tu plan actual.`);
       setShowAlert(true);
@@ -600,14 +614,13 @@ const Productos = ({ kiosco }) => {
       return;
     }
 
-    if (kiosco.businessConfig?.plan === 'Básico' && products.length >= 500) {
-      setAlertMessage("Has alcanzado el límite de 500 productos de tu Plan Básico. Por favor, mejora al Plan Pro para agregar más productos.");
-      setShowAlert(true);
-      return;
-    }
-
-    if (kiosco.businessConfig?.plan === 'Pro' && products.length >= 2500) {
-      setAlertMessage("Has alcanzado el límite de 2500 productos de tu Plan Pro.");
+    const comboProductLimit = getProductLimitForPlan(kiosco.businessConfig?.plan);
+    if (!editingId && products.length >= comboProductLimit) {
+      setAlertMessage(
+        isProPlan(kiosco.businessConfig?.plan)
+          ? `Has alcanzado el límite de ${comboProductLimit} productos de tu Plan Pro.`
+          : `Has alcanzado el límite de ${comboProductLimit} productos de tu Plan Básico. Por favor, mejora al Plan Pro para agregar más productos.`
+      );
       setShowAlert(true);
       return;
     }
@@ -789,14 +802,13 @@ const Productos = ({ kiosco }) => {
   const handleSaveProduct = () => {
     if (!formData.name || !formData.sku) return;
 
-    if (!editingId && kiosco.businessConfig?.plan === 'Básico' && products.length >= 500) {
-      setAlertMessage("Has alcanzado el límite de 500 productos de tu Plan Básico. Por favor, mejora al Plan Pro para agregar más productos.");
-      setShowAlert(true);
-      return;
-    }
-
-    if (!editingId && kiosco.businessConfig?.plan === 'Pro' && products.length >= 2500) {
-      setAlertMessage("Has alcanzado el límite de 2500 productos de tu Plan Pro.");
+    const productLimit = getProductLimitForPlan(kiosco.businessConfig?.plan);
+    if (!editingId && products.length >= productLimit) {
+      setAlertMessage(
+        isProPlan(kiosco.businessConfig?.plan)
+          ? `Has alcanzado el límite de ${productLimit} productos de tu Plan Pro.`
+          : `Has alcanzado el límite de ${productLimit} productos de tu Plan Básico. Por favor, mejora al Plan Pro para agregar más productos.`
+      );
       setShowAlert(true);
       return;
     }
@@ -1555,6 +1567,7 @@ const Productos = ({ kiosco }) => {
     const fields = [
       { key: 'code', label: 'Código de Producto / SKU' },
       { key: 'name', label: 'Nombre o Descripción' },
+      { key: 'brand', label: 'Marca (Opcional)' },
       { key: 'cost', label: 'Precio Costo' },
       { key: 'priceFinal', label: 'Precio Venta (Final)' },
       { key: 'margin', label: 'Margen de Ganancia (%)' },
@@ -1857,27 +1870,39 @@ const Productos = ({ kiosco }) => {
               </select>
             </div>
             
-            {(kiosco.businessConfig?.businessType === 'petshop' || kiosco.businessConfig?.businessType === 'libreria') && (
-              <>
-                <div>
-                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '6px', color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>MARCA</label>
-                  <input type="text" className="input" placeholder={kiosco.businessConfig?.businessType === 'petshop' ? "Ej: Royal Canin" : "Ej: Faber-Castell"} value={formData.brand || ''} onChange={e => handleInputChange('brand', e.target.value)} style={{ padding: '12px', borderRadius: '8px' }} />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '6px', color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>PRESENTACIÓN</label>
-                  <select className="input" value={formData.presentation || 'Unidad'} onChange={e => handleInputChange('presentation', e.target.value)} style={{ padding: '12px', borderRadius: '8px', backgroundColor: '#fff' }}>
-                    {(kiosco.businessConfig?.businessType === 'petshop' ? 
-                      ['Unidad', 'Bolsa', 'Lata', 'Pack', 'Caja', 'Blister', 'Frasco', 'Botella', 'Sobre'] :
-                      ['Unidad', 'Pack x 3', 'Pack x 6', 'Pack x 12', 'Caja x 12', 'Caja x 50', 'Blíster', 'Resma', 'Paquete']
-                    ).map(opt => (
-                      <option key={opt} value={opt}>{opt}</option>
-                    ))}
-                  </select>
-                </div>
-              </>
+            <div>
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '6px', color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>MARCA (Opcional)</label>
+              <input
+                type="text"
+                className="input"
+                placeholder={
+                  isPetshopBusinessType(kiosco.businessConfig?.businessType)
+                    ? "Ej: Royal Canin"
+                    : isLibreriaBusinessType(kiosco.businessConfig?.businessType)
+                      ? "Ej: Faber-Castell"
+                      : "Ej: Coca-Cola, Arcor"
+                }
+                value={formData.brand || ''}
+                onChange={e => handleInputChange('brand', e.target.value)}
+                style={{ padding: '12px', borderRadius: '8px' }}
+              />
+            </div>
+
+            {(isPetshopBusinessType(kiosco.businessConfig?.businessType) || isLibreriaBusinessType(kiosco.businessConfig?.businessType)) && (
+              <div>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '6px', color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>PRESENTACIÓN</label>
+                <select className="input" value={formData.presentation || 'Unidad'} onChange={e => handleInputChange('presentation', e.target.value)} style={{ padding: '12px', borderRadius: '8px', backgroundColor: '#fff' }}>
+                  {(isPetshopBusinessType(kiosco.businessConfig?.businessType) ? 
+                    ['Unidad', 'Bolsa', 'Lata', 'Pack', 'Caja', 'Blister', 'Frasco', 'Botella', 'Sobre'] :
+                    ['Unidad', 'Pack x 3', 'Pack x 6', 'Pack x 12', 'Caja x 12', 'Caja x 50', 'Blíster', 'Resma', 'Paquete']
+                  ).map(opt => (
+                    <option key={opt} value={opt}>{opt}</option>
+                  ))}
+                </select>
+              </div>
             )}
 
-            {kiosco.businessConfig?.businessType === 'libreria' && formData.category === '📓 2. CUADERNOS Y CARPETAS' && (
+            {isLibreriaBusinessType(kiosco.businessConfig?.businessType) && formData.category === '📓 2. CUADERNOS Y CARPETAS' && (
               <div style={{ gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '20px' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '6px', color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>TAMAÑO (Opcional)</label>
@@ -1916,7 +1941,9 @@ const Productos = ({ kiosco }) => {
               {!formData.isService && (
               <>
               <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '6px', color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>COSTO ($)</label>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '6px', color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>
+                  COSTO ($) <span style={{ fontWeight: 500, textTransform: 'none' }}>({getPriceUnitFormHint(formData.unitType)})</span>
+                </label>
 <input type="text" inputMode="decimal" className="input" placeholder="Lo que te sale" value={formData.cost} onChange={e => handleInputChange('cost', e.target.value)} step="0.01" onFocus={e => e.target.select()} style={{ padding: '12px', borderRadius: '8px', width: '100%' }} />
               </div>
               <div>
@@ -1926,7 +1953,9 @@ const Productos = ({ kiosco }) => {
               </>
               )}
               <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '6px', color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>PRECIO VENTA ($)</label>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '6px', color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>
+                  PRECIO VENTA ($) {!formData.isService && <span style={{ fontWeight: 500, textTransform: 'none' }}>({getPriceUnitFormHint(formData.unitType)})</span>}
+                </label>
 <input type="text" inputMode="decimal" className="input" placeholder="Lo que cobrás" value={formData.priceFinal} onChange={e => handleInputChange('priceFinal', e.target.value)} step="0.01" onFocus={e => e.target.select()} style={{ padding: '12px', borderRadius: '8px', width: '100%' }} />
               </div>
             </div>
@@ -1943,13 +1972,13 @@ const Productos = ({ kiosco }) => {
                </select>
             </div>
             <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '6px', color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>STOCK INICIAL</label>
-<input type="number" className="input" placeholder="Cuánto tenés" value={formData.stock} onChange={e => handleInputChange('stock', e.target.value)} onFocus={e => e.target.select()} style={{ padding: '12px', borderRadius: '8px' }} />
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '6px', color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>STOCK INICIAL ({getUnitShortLabel(formData.unitType)})</label>
+<input type="number" step={isDecimalStockUnit(formData.unitType) ? 'any' : '1'} className="input" placeholder="Cuánto tenés" value={formData.stock} onChange={e => handleInputChange('stock', e.target.value)} onFocus={e => e.target.select()} style={{ padding: '12px', borderRadius: '8px' }} />
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '6px', color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>STOCK MÍNIMO</label>
-<input type="number" className="input" placeholder="Aviso de reponer" value={formData.stockAlert} onChange={e => handleInputChange('stockAlert', e.target.value)} onFocus={e => e.target.select()} style={{ padding: '12px', borderRadius: '8px' }} />
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '6px', color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>STOCK MÍNIMO ({getUnitShortLabel(formData.unitType)})</label>
+<input type="number" step={isDecimalStockUnit(formData.unitType) ? 'any' : '1'} className="input" placeholder="Aviso de reponer" value={formData.stockAlert} onChange={e => handleInputChange('stockAlert', e.target.value)} onFocus={e => e.target.select()} style={{ padding: '12px', borderRadius: '8px' }} />
             </div>
             <div>
               <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '6px', color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>PROVEEDOR</label>
@@ -2156,7 +2185,7 @@ const Productos = ({ kiosco }) => {
                   <option value="Combos">Solo Combos</option>
                 </select>
               </div>
-              {(kiosco.businessConfig?.businessType === 'petshop' || kiosco.businessConfig?.businessType === 'libreria') && (
+              {(isPetshopBusinessType(kiosco.businessConfig?.businessType) || isLibreriaBusinessType(kiosco.businessConfig?.businessType) || marcasDisponibles.length > 0) && (
                 <div style={{ marginBottom: '12px' }}>
                   <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>Marca</label>
                   <select className="input" value={filterMarca} onChange={e => setFilterMarca(e.target.value)}>
@@ -2251,7 +2280,7 @@ const Productos = ({ kiosco }) => {
                         return hasValidComponent ? `Servicio (${minServiceStock === Infinity ? 0 : minServiceStock} u)` : 'Servicio (N/A)';
                       })()
                     ) : (
-                      p.unitType === 'Peso (Kg)' ? `${Number(p.stock).toFixed(3)} Kg` : `${p.stock} u`
+                      formatQuantityWithUnit(p.stock, p.unitType)
                     )}
                   </td>
                   <td>
@@ -2466,7 +2495,7 @@ const Productos = ({ kiosco }) => {
                          return hasValidComponent ? `${minServiceStock === Infinity ? 0 : minServiceStock} u` : 'Servicio (N/A)';
                        })()
                      ) : (
-                       `${viewingProduct.stock} ${viewingProduct.unitType === 'Peso (Kg)' ? 'Kg' : (viewingProduct.unitType === 'Gramos (g)' ? 'g' : (viewingProduct.unitType === 'Litro (L)' ? 'L' : 'u'))}`
+                       formatQuantityWithUnit(viewingProduct.stock, viewingProduct.unitType)
                      )}
                    </div>
                 </div>

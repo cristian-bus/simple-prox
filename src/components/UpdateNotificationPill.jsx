@@ -1,18 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import { Sparkles, RefreshCw, X, AlertTriangle, ArrowRight } from 'lucide-react';
-import { subscribeUpdate, applyUpdateSafe, UPDATE_STATUS } from '../services/updateService';
+import { subscribeUpdate, applyUpdateSafe, hasActiveSaleOperation, evaluateUpdateRestartSafety, UPDATE_STATUS } from '../services/updateService';
 
 /**
  * Componente no invasivo para notificar actualizaciones descargadas
  * en la pantalla de Ventas (PuntoDeVenta).
  */
-export default function UpdateNotificationPill({ kiosco }) {
+export default function UpdateNotificationPill({ kiosco, isSaleInProgress }) {
   const [updateState, setUpdateState] = useState({
     status: UPDATE_STATUS.IDLE,
     updateInfo: null,
     progress: null
   });
   const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [blockMessage, setBlockMessage] = useState('');
 
   useEffect(() => {
     const unsubscribe = subscribeUpdate(setUpdateState);
@@ -27,18 +28,33 @@ export default function UpdateNotificationPill({ kiosco }) {
     return null;
   }
 
+  const isCajaOpen = !!kiosco?.caja?.isOpen;
+  const activeSaleDetected = hasActiveSaleOperation(isSaleInProgress);
+
   const handlePillClick = () => {
     if (isReady) {
+      setBlockMessage('');
       setShowConfirmModal(true);
     }
   };
 
   const handleApplyNow = () => {
+    const safety = evaluateUpdateRestartSafety({
+      isCajaOpen,
+      isSaleInProgress,
+      requireClosedCaja: false
+    });
+    if (!safety.allowed) {
+      setBlockMessage(safety.message);
+      return;
+    }
+    const res = applyUpdateSafe(true, { isSaleInProgress });
+    if (res && res.success === false && res.reason === 'ACTIVE_SALE') {
+      setBlockMessage('Hay una venta o cobro en curso. Finalizá o cancelá la operación antes de reiniciar para aplicar la actualización.');
+      return;
+    }
     setShowConfirmModal(false);
-    applyUpdateSafe(true);
   };
-
-  const isCajaOpen = !!kiosco?.caja?.isOpen;
 
   return (
     <>
@@ -139,7 +155,27 @@ export default function UpdateNotificationPill({ kiosco }) {
               La actualización se descargó en segundo plano y está lista para instalarse.
             </p>
 
-            {isCajaOpen ? (
+            {activeSaleDetected || blockMessage ? (
+              <div
+                style={{
+                  backgroundColor: '#fef2f2',
+                  border: '1px solid #fecaca',
+                  borderRadius: '10px',
+                  padding: '12px 14px',
+                  marginBottom: '20px',
+                  textAlign: 'left',
+                  display: 'flex',
+                  gap: '10px'
+                }}
+              >
+                <AlertTriangle size={20} color="#dc2626" style={{ flexShrink: 0, marginTop: '2px' }} />
+                <div style={{ fontSize: '13px', color: '#991b1b', lineHeight: 1.4 }}>
+                  <strong>Hay una venta o cobro en curso.</strong>
+                  <br />
+                  {blockMessage || 'Finalizá o cancelá la operación actual antes de reiniciar para aplicar la actualización. Podés posponer la instalación sin perder tu trabajo.'}
+                </div>
+              </div>
+            ) : isCajaOpen ? (
               <div
                 style={{
                   backgroundColor: '#fffbeb',
@@ -180,20 +216,28 @@ export default function UpdateNotificationPill({ kiosco }) {
                 type="button"
                 className="btn btn-outline"
                 style={{ flex: 1, padding: '10px' }}
-                onClick={() => setShowConfirmModal(false)}
+                onClick={() => {
+                  setBlockMessage('');
+                  setShowConfirmModal(false);
+                }}
               >
-                {isCajaOpen ? 'Instalar al cerrar caja' : 'Más tarde'}
+                {activeSaleDetected || blockMessage
+                  ? 'Posponer actualización'
+                  : (isCajaOpen ? 'Instalar al cerrar caja' : 'Más tarde')}
               </button>
               <button
                 type="button"
                 className="btn btn-primary"
+                disabled={activeSaleDetected}
                 style={{
                   flex: 1,
                   padding: '10px',
-                  backgroundColor: '#059669',
-                  borderColor: '#059669',
+                  backgroundColor: activeSaleDetected ? '#9ca3af' : '#059669',
+                  borderColor: activeSaleDetected ? '#9ca3af' : '#059669',
                   color: '#ffffff',
-                  fontWeight: 700
+                  fontWeight: 700,
+                  cursor: activeSaleDetected ? 'not-allowed' : 'pointer',
+                  opacity: activeSaleDetected ? 0.7 : 1
                 }}
                 onClick={handleApplyNow}
               >

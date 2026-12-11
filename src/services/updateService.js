@@ -69,10 +69,58 @@ export function checkForUpdatesManual() {
 }
 
 /**
- * Aplica la actualización y reinicia.
- * REGLA CRÍTICA: isSafeToRestart debe ser validado por el llamador (caja.isOpen === false).
+ * Detecta si existe una venta, carrito o cobro en curso.
+ * Acepta bandera explícita del componente o consulta el indicador global del POS.
  */
-export function applyUpdateSafe(isSafeToRestart = true) {
+export function hasActiveSaleOperation(explicitSaleFlag) {
+  if (typeof explicitSaleFlag === 'boolean') {
+    return explicitSaleFlag || (typeof window !== 'undefined' && Boolean(window.__ACTIVE_SALE__));
+  }
+  return typeof window !== 'undefined' && Boolean(window.__ACTIVE_SALE__);
+}
+
+/**
+ * Evalúa si es seguro reiniciar el sistema para aplicar una actualización descargada.
+ * Bloquea SIEMPRE si hay una venta o cobro en curso, y respeta `requireClosedCaja` cuando aplica.
+ */
+export function evaluateUpdateRestartSafety({
+  isCajaOpen = false,
+  isSaleInProgress = undefined,
+  requireClosedCaja = false
+} = {}) {
+  if (hasActiveSaleOperation(isSaleInProgress)) {
+    return {
+      allowed: false,
+      reason: 'ACTIVE_SALE',
+      message: 'Hay una venta o cobro en curso. Finalizá o cancelá la operación antes de reiniciar para aplicar la actualización.'
+    };
+  }
+
+  if (requireClosedCaja && isCajaOpen) {
+    return {
+      allowed: false,
+      reason: 'CAJA_OPEN',
+      message: 'Por seguridad operativa, cierra la caja antes de aplicar la actualización.'
+    };
+  }
+
+  return {
+    allowed: true,
+    reason: 'SAFE',
+    message: ''
+  };
+}
+
+/**
+ * Aplica la actualización y reinicia.
+ * REGLA CRÍTICA: nunca reinicia si existe una venta/cobro en curso ni si el llamador marca isSafeToRestart=false.
+ */
+export function applyUpdateSafe(isSafeToRestart = true, options = {}) {
+  if (hasActiveSaleOperation(options?.isSaleInProgress)) {
+    console.warn('[UpdateService] Bloqueado: No se puede reiniciar con una venta o cobro en curso.');
+    return { success: false, reason: 'ACTIVE_SALE' };
+  }
+
   if (!isSafeToRestart) {
     console.warn('[UpdateService] Bloqueado: No se puede reiniciar con operaciones de caja abiertas.');
     return { success: false, reason: 'CAJA_OPEN' };

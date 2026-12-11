@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { NICHES } from '../utils/mockData';
+import { CANONICAL_BUSINESS_TYPES, KIOSCO_DISPLAY_LABEL, ONBOARDING_VISIBLE_NICHES } from '../utils/businessTypes';
 import { Store, ShoppingBag, Scissors, Heart, CheckCircle2, ChevronRight, ArrowRight, MapPin, Building } from 'lucide-react';
 import { registerMerchantRemotely } from '../services/adSyncEngine';
 import { ARGENTINA_PROVINCES, getCitiesForProvince } from '../utils/argentinaGeo';
@@ -17,11 +18,17 @@ const ICONS = {
 export default function Onboarding({ kiosco }) {
   const initialProfile = getCommerceProfile();
 
+  const visibleNiches = ONBOARDING_VISIBLE_NICHES
+    .map(id => NICHES[id])
+    .filter(Boolean);
+  const showNicheSelectionStep = visibleNiches.length > 1;
+  const totalSteps = showNicheSelectionStep ? 3 : 2;
+
   const [step, setStep] = useState(1);
   const [storeName, setStoreName] = useState(() => kiosco.businessConfig?.storeName || kiosco.businessConfig?.name || initialProfile.storeName || '');
   const [provinceCode, setProvinceCode] = useState(() => initialProfile.provinceCode || 'AR-D');
   const [cityCode, setCityCode] = useState(() => initialProfile.cityCode || 'SL-CAPITAL');
-  const [nicheId, setNicheId] = useState('');
+  const [nicheId, setNicheId] = useState(() => showNicheSelectionStep ? '' : CANONICAL_BUSINESS_TYPES.KIOSCO);
   const [loading, setLoading] = useState(false);
   const [progress, setProgress] = useState(0);
   const inputRef = useRef(null);
@@ -55,8 +62,10 @@ export default function Onboarding({ kiosco }) {
 
   const handleNext = () => {
     if (step === 1 && storeName.trim()) setStep(2);
-    else if (step === 2 && provinceCode && cityCode) setStep(3);
-    else if (step === 3 && nicheId) setStep(4);
+    else if (step === 2 && provinceCode && cityCode) {
+      if (showNicheSelectionStep) setStep(3);
+      else setStep(4);
+    } else if (step === 3 && nicheId) setStep(4);
   };
 
   const handleComplete = () => {
@@ -82,20 +91,23 @@ export default function Onboarding({ kiosco }) {
       if (passed >= duration) {
         clearInterval(timer);
 
+        const effectiveNicheId = nicheId || CANONICAL_BUSINESS_TYPES.KIOSCO;
+
         // Guardar perfil formal
         saveCommerceProfile({
           storeName: storeName.trim(),
-          businessType: nicheId,
+          businessType: effectiveNicheId,
           ...locationData
         });
 
-        kiosco.completeOnboarding(storeName.trim(), nicheId, locationData);
+        kiosco.completeOnboarding(storeName.trim(), effectiveNicheId, locationData);
 
         // Registro cloud en background (no bloqueante)
         registerMerchantRemotely({
           installationId: kiosco.businessConfig?.installationId || initialProfile.installationId,
           commerceId: initialProfile.commerceId,
           storeName: storeName.trim(),
+          businessType: effectiveNicheId,
           plan: kiosco.businessConfig?.plan || 'Básico',
           provinceCode: locationData.provinceCode,
           provinceName: locationData.provinceName,
@@ -136,7 +148,7 @@ export default function Onboarding({ kiosco }) {
     );
   }
 
-  const stepProgress = (step / 3) * 100;
+  const stepProgress = (step / totalSteps) * 100;
 
   return (
     <div className="onboarding-container" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', background: 'linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%)', padding: '24px' }}>
@@ -162,7 +174,7 @@ export default function Onboarding({ kiosco }) {
           <div style={{ flex: 1, height: '4px', background: '#f0f0f0', borderRadius: '2px' }}>
             <div style={{ width: `${stepProgress}%`, height: '100%', background: 'var(--color-primary)', borderRadius: '2px', transition: 'width 0.3s ease' }} />
           </div>
-          <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-text-muted)' }}>Paso {step} de 3</span>
+          <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-text-muted)' }}>Paso {step} de {totalSteps}</span>
         </div>
 
         {/* PASO 1: NOMBRE */}
@@ -251,6 +263,46 @@ export default function Onboarding({ kiosco }) {
               </div>
             </div>
 
+            {!showNicheSelectionStep && (
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '14px',
+                padding: '16px 20px',
+                borderRadius: '14px',
+                background: 'rgba(66, 133, 244, 0.06)',
+                border: '1px solid rgba(66, 133, 244, 0.2)',
+                marginBottom: '28px'
+              }}>
+                <div style={{
+                  width: '44px',
+                  height: '44px',
+                  borderRadius: '12px',
+                  background: 'white',
+                  color: 'var(--color-primary)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                  boxShadow: '0 2px 8px rgba(0,0,0,0.06)'
+                }}>
+                  <Store size={24} />
+                </div>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--color-primary)', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
+                    Perfil comercial configurado
+                  </div>
+                  <div style={{ fontSize: '15px', fontWeight: 700, color: '#1a1f36', marginTop: '2px' }}>
+                    {NICHES.kiosco?.name || KIOSCO_DISPLAY_LABEL}
+                  </div>
+                  <div style={{ fontSize: '13px', color: 'var(--color-text-muted)', marginTop: '2px' }}>
+                    Incluye categorías iniciales, control de stock y ofertas mayoristas de tu zona.
+                  </div>
+                </div>
+                <CheckCircle2 size={22} color="var(--color-primary)" style={{ flexShrink: 0 }} />
+              </div>
+            )}
+
             <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '40px' }}>
               <button 
                 className="btn btn-outline" 
@@ -264,14 +316,18 @@ export default function Onboarding({ kiosco }) {
                 onClick={handleNext} 
                 style={{ padding: '16px 32px', fontSize: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}
               >
-                Siguiente <ArrowRight size={20} />
+                {showNicheSelectionStep ? (
+                  <>Siguiente <ArrowRight size={20} /></>
+                ) : (
+                  <>Comenzar <ChevronRight size={20} /></>
+                )}
               </button>
             </div>
           </div>
         )}
 
-        {/* PASO 3: RUBRO / NICHO */}
-        {step === 3 && (
+        {/* PASO 3: RUBRO / NICHO (solo visible cuando haya más de un perfil habilitado) */}
+        {showNicheSelectionStep && step === 3 && (
           <div style={{ animation: 'fadeIn 0.4s ease-out' }}>
             <h1 style={{ fontSize: '32px', fontWeight: 800, color: '#1a1f36', marginBottom: '14px' }}>
               ¿Cuál es tu rubro principal? 🏪
@@ -281,7 +337,7 @@ export default function Onboarding({ kiosco }) {
             </p>
             
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px', marginBottom: '40px' }}>
-              {Object.values(NICHES).map(niche => (
+              {visibleNiches.map(niche => (
                 <div 
                   key={niche.id} 
                   className={`niche-card ${nicheId === niche.id ? 'selected' : ''}`}

@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { Search, Filter, MoreHorizontal, Edit2, Trash2, X, ArrowLeft, Shuffle, Package, ChevronLeft, ChevronRight, AlertTriangle, Tag } from 'lucide-react';
 import { findMatchingOfferForProduct } from '../utils/stockOfferMatcher';
 import OfertaDetailModal from '../components/OfertaDetailModal';
+import { formatQuantityWithUnit, getUnitShortLabel, getPriceUnitFormHint, isMeasureUnit } from '../utils/unitFormat';
 
 const Modal = ({ title, onClose, minWidth, children }) => (
   <div className="modal-overlay" onClick={onClose} style={{ zIndex: 1500, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(26, 31, 54, 0.6)', position: 'fixed', top: 0, left: 0, right: 0, bottom: 0 }}>
@@ -135,8 +136,8 @@ const Inventario = ({ kiosco, ofertas }) => {
     return diffDays <= warningDays;
   }).length : 0;
 
-  // FASE 11: Matching de ofertas para productos con bajo stock
-  const activeCampaigns = ofertas?.campaigns || [];
+  // FASE 11: Matching de ofertas para productos con bajo stock (aislado cuando showAds es false)
+  const activeCampaigns = ofertas?.showAds ? (ofertas.campaigns || []) : [];
   const productMatchesMap = useMemo(() => {
     if (!activeCampaigns || activeCampaigns.length === 0) return new Map();
     const map = new Map();
@@ -475,7 +476,7 @@ const Inventario = ({ kiosco, ofertas }) => {
                     </div>
                   </td>
                   <td style={{ fontWeight: 600, color: Number(p.stock) <= (p.stockAlert !== undefined && p.stockAlert !== '' ? Number(p.stockAlert) : 5) && Number(p.stock) > 0 ? 'var(--color-danger)' : 'inherit', fontSize: '13px' }}>
-                    {p.unitType === 'Peso (Kg)' ? `${Number(p.stock).toFixed(3)} Kg` : `${p.stock} u`}
+                    {formatQuantityWithUnit(p.stock, p.unitType)}
                   </td>
                   <td style={{ textAlign: 'center', padding: '4px' }}>
                     <div style={{ display: 'flex', flexDirection: 'row', gap: '8px', alignItems: 'center', justifyContent: 'center' }}>
@@ -559,16 +560,22 @@ const Inventario = ({ kiosco, ofertas }) => {
               <input type="text" className="input" value={formData.sku} onChange={e => handleInputChange('sku', e.target.value)} />
             </div>
             <div>
-              <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>Stock Actual {formData.unitType === 'Peso (Kg)' ? <span style={{ color: 'var(--color-primary)' }}>(Kg)</span> : ''}</label>
+              <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
+                Stock Actual {isMeasureUnit(formData.unitType) ? <span style={{ color: 'var(--color-primary)' }}>({getUnitShortLabel(formData.unitType)})</span> : ''}
+              </label>
               <input type="text" inputMode="decimal" className="input" value={formData.stock} onChange={e => handleInputChange('stock', e.target.value)} style={{ fontWeight: 700, color: 'var(--color-primary)' }}/>
             </div>
             <div>
-              <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>Alerta de Stock {formData.unitType === 'Peso (Kg)' ? <span style={{ color: 'var(--color-primary)' }}>(Kg)</span> : ''}</label>
+              <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
+                Alerta de Stock {isMeasureUnit(formData.unitType) ? <span style={{ color: 'var(--color-primary)' }}>({getUnitShortLabel(formData.unitType)})</span> : ''}
+              </label>
               <input type="text" inputMode="decimal" className="input" value={formData.stockAlert} onChange={e => handleInputChange('stockAlert', e.target.value)} />
             </div>
              <div>
-              <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>Precio Final</label>
-              <input type="number" className="input" value={formData.priceFinal} onChange={e => handleInputChange('priceFinal', e.target.value)} />
+              <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
+                Precio Final <span style={{ color: 'var(--color-text-muted)', fontWeight: 500 }}>({getPriceUnitFormHint(formData.unitType)})</span>
+              </label>
+              <input type="number" step="0.01" className="input" value={formData.priceFinal} onChange={e => handleInputChange('priceFinal', e.target.value)} />
             </div>
             <div>
                <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '8px' }}>Estado</label>
@@ -602,8 +609,8 @@ const Inventario = ({ kiosco, ofertas }) => {
         </Modal>
       )}
 
-      {/* FASE 11: Detalle de Oferta B2B para reposición */}
-      {ofertas && (
+      {/* FASE 11: Detalle de Oferta B2B para reposición (aislado cuando showAds es false) */}
+      {ofertas?.showAds && (
         <OfertaDetailModal
           campaign={ofertas.selectedCampaign}
           isOpen={ofertas.isModalOpen}

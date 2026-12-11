@@ -29,6 +29,7 @@ import { getLowStockReplenishmentOpportunities } from '../utils/stockOfferMatche
 
 export default function Ofertas({ ofertas, kiosco }) {
   const { 
+    showAds,
     campaigns, 
     loading, 
     selectedCampaign, 
@@ -36,7 +37,8 @@ export default function Ofertas({ ofertas, kiosco }) {
     openCampaignDetail, 
     closeCampaignDetail, 
     handleWhatsAppClick 
-  } = ofertas;
+  } = ofertas || {};
+  const safeCampaigns = showAds && Array.isArray(campaigns) ? campaigns : [];
 
   const [selectedCategory, setSelectedCategory] = useState('Todas');
   const [selectedSupplier, setSelectedSupplier] = useState('Todos');
@@ -130,8 +132,9 @@ export default function Ofertas({ ofertas, kiosco }) {
     return b2bCart.reduce((acc, it) => acc + (it.qty || 0), 0);
   }, [b2bCart]);
 
-  // Cargar categorías centralizadas desde b2b_categories.json
+  // Cargar categorías centralizadas desde b2b_categories.json solo si publicidad está activa
   useEffect(() => {
+    if (!showAds) return;
     fetch('/b2b_categories.json')
       .then(res => res.json())
       .then(data => {
@@ -140,10 +143,11 @@ export default function Ofertas({ ofertas, kiosco }) {
         }
       })
       .catch(err => console.warn('Usando categorías B2B por defecto', err));
-  }, []);
+  }, [showAds]);
 
-  // Cargar directorio de distribuidores centralizado
+  // Cargar directorio de distribuidores centralizado solo si publicidad está activa
   useEffect(() => {
+    if (!showAds) return;
     fetch('/b2b_distributors.json')
       .then(res => res.json())
       .then(data => {
@@ -152,7 +156,7 @@ export default function Ofertas({ ofertas, kiosco }) {
         }
       })
       .catch(err => console.warn('Usando distribuidores B2B por defecto', err));
-  }, []);
+  }, [showAds]);
 
   // Función de normalización de mayoristas (resuelve variaciones, mayúsculas o siglas como MAC -> Distribuidora MAC)
   const normalizeSupplierName = (name, knownDistributors = []) => {
@@ -192,7 +196,7 @@ export default function Ofertas({ ofertas, kiosco }) {
       });
     });
 
-    campaigns.forEach(c => {
+    safeCampaigns.forEach(c => {
       const canonName = normalizeSupplierName(c.supplierName, distributors);
       const key = canonName.toLowerCase();
       if (!map.has(key)) {
@@ -253,7 +257,7 @@ export default function Ofertas({ ofertas, kiosco }) {
   // Proveedores únicos extraídos de las campañas
   const suppliers = useMemo(() => {
     const set = new Set(['Todos']);
-    campaigns.forEach(c => {
+    safeCampaigns.forEach(c => {
       if (c.supplierName) set.add(normalizeSupplierName(c.supplierName, distributors));
     });
     return Array.from(set);
@@ -314,6 +318,8 @@ export default function Ofertas({ ofertas, kiosco }) {
   const extraCategories = useMemo(() => {
     return categories.filter(c => !mainCategories.includes(c) && c !== 'Guardadas');
   }, [categories, mainCategories]);
+
+  if (!showAds) return null;
 
   return (
     <div style={{

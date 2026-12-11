@@ -75,7 +75,7 @@ export async function testTelegramNotification() {
 
 export async function requestDeviceActivation({ masterKey, installationId, installationData }) {
   if (!masterKey || typeof masterKey !== 'string' || !masterKey.trim()) {
-    return { success: false, error: 'La Clave Maestra es requerida.' };
+    return { success: false, error: 'El código de activación es requerido.' };
   }
   if (!installationId) {
     return { success: false, error: 'Identificador de instalación requerido.' };
@@ -111,7 +111,20 @@ export async function requestDeviceActivation({ masterKey, installationId, insta
     clearTimeout(timeoutId);
 
     if (response.status === 401) {
-      return { success: false, status: 401, error: 'Clave Maestra incorrecta o no autorizada.' };
+      let errBody = {};
+      try {
+        errBody = await response.json();
+      } catch {
+        errBody = {};
+      }
+      const rawServerMsg = typeof errBody?.error === 'string' ? errBody.error.trim() : '';
+      // Solo mostrar mensajes breves y seguros orientados al usuario; nunca detalles técnicos internos
+      const isSafeUserMsg = rawServerMsg.length > 0 && rawServerMsg.length <= 180 && !/(stack|sql|postgres|jwt|token|secret|key|exception|error:)/i.test(rawServerMsg);
+      return {
+        success: false,
+        status: 401,
+        error: isSafeUserMsg ? rawServerMsg : 'Código de activación inválido o no autorizado. Verificá que esté bien escrito.'
+      };
     }
 
     if (response.status === 429) {

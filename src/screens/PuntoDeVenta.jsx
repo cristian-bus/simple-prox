@@ -2,9 +2,20 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Search, Scan, UserPlus, CreditCard, Banknote, HelpCircle, Trash2, Plus, Minus, X, Tag, Percent, CheckCircle2, SearchCode, DollarSign, Unlock, Lock, SlidersHorizontal, QrCode, ArrowRightLeft, BookOpen, AlertTriangle, ArrowLeft, Package, Pencil, Bell, Eye, EyeOff } from 'lucide-react';
 import { useWindowSize } from '../hooks/useWindowSize';
 import OfertasBannerWidget from '../components/OfertasBannerWidget';
+import ReplenishmentSuggestionBar from '../components/ReplenishmentSuggestionBar';
 import OfertaDetailModal from '../components/OfertaDetailModal';
 import { getLowStockReplenishmentOpportunities } from '../utils/stockOfferMatcher';
 import UpdateNotificationPill from '../components/UpdateNotificationPill';
+import { formatQuantityWithUnit, getPricePerUnitLabel, sanitizeQuantityForUnit } from '../utils/unitFormat';
+import { resolveBarcodeAutoAdd, resolveSearchEnterProduct, calculateCartItemTotal } from '../utils/posSearchLogic';
+
+const ACTIVE_SALE_MODALS = new Set([
+  'checkoutEfectivo',
+  'confirmPayment',
+  'weightSelector',
+  'customItem',
+  'cartPreview'
+]);
 
 const MOCK_PRODUCTS = [
   { id: 1, name: "Coca Cola 1.5L", price: 3500, category: "Bebidas", stock: 24, img: "CC", code: "1001" },
@@ -85,15 +96,13 @@ const PuntoDeVenta = ({ kiosco, ofertas, setGlobalAdminAuthed }) => {
     }).sort((a, b) => (Number(a.stock) || 0) - (Number(b.stock) || 0));
   }, [products, kiosco.businessConfig?.plan]);
 
-  // FASE 11: Oportunidades de reposición cruzando stock bajo con ofertas activas de mayoristas
+  // FASE 11: Oportunidades de reposición cruzando stock bajo con ofertas activas de mayoristas (aislado cuando showAds es false)
   const [dismissedReplenishmentIds, setDismissedReplenishmentIds] = useState([]);
   const replenishmentOpportunities = React.useMemo(() => {
-    if (!ofertas || !ofertas.campaigns || ofertas.campaigns.length === 0) return [];
+    if (!ofertas?.showAds || !ofertas.campaigns || ofertas.campaigns.length === 0) return [];
     const opps = getLowStockReplenishmentOpportunities(products, ofertas.campaigns);
     return opps.filter(o => !dismissedReplenishmentIds.includes(o.product.id));
-  }, [products, ofertas?.campaigns, dismissedReplenishmentIds]);
-
-  const activeReplenishment = replenishmentOpportunities.length > 0 ? replenishmentOpportunities[0] : null;
+  }, [products, ofertas?.showAds, ofertas?.campaigns, dismissedReplenishmentIds]);
 
   const handleDismissWarning = (product) => {
     if (window.confirm(`¿Quieres detener el aviso de vencimiento para "${product.name}"?\nNo se volverá a mostrar la alerta.`)) {
@@ -102,11 +111,6 @@ const PuntoDeVenta = ({ kiosco, ofertas, setGlobalAdminAuthed }) => {
   };
   
   const [cart, setCart] = useState([]);
-  
-  useEffect(() => {
-    window.__ACTIVE_SALE__ = cart.length > 0;
-    return () => { window.__ACTIVE_SALE__ = false; };
-  }, [cart]);
   const [search, setSearch] = useState('');
   const [selectedSearchIndex, setSelectedSearchIndex] = useState(0);
   const [category, setCategory] = useState('Todos');
@@ -158,6 +162,19 @@ const PuntoDeVenta = ({ kiosco, ofertas, setGlobalAdminAuthed }) => {
   
   const [activeModal, setActiveModal] = useState(null); // 'client', 'discount', 'priceCheck', 'success', 'customItem', 'confirmPayment'
   const [alertMessage, setAlertMessage] = useState('');
+
+  const isSaleInProgress =
+    cart.length > 0 ||
+    ACTIVE_SALE_MODALS.has(activeModal) ||
+    Boolean(checkoutReservation);
+
+  useEffect(() => {
+    window.__ACTIVE_SALE__ = isSaleInProgress;
+  }, [isSaleInProgress]);
+
+  useEffect(() => {
+    return () => { window.__ACTIVE_SALE__ = false; };
+  }, []);
   
   // modal states
   const [editingItemId, setEditingItemId] = useState(null);
@@ -585,7 +602,7 @@ const PuntoDeVenta = ({ kiosco, ofertas, setGlobalAdminAuthed }) => {
       return hasValidComponent ? `${minServiceStock === Infinity ? 0 : minServiceStock} u` : 'Servicio';
     }
     
-    return item.unitType === 'Peso (Kg)' ? `${Number(item.stock).toFixed(3)} Kg` : (item.unitType === 'Gramos (g)' ? `${item.stock} g` : (['Caja', 'Pack', 'Bolsa', 'Litro (L)'].includes(item.unitType) ? `${item.stock} ${item.unitType.split(' ')[0]}` : `${item.stock} u`));
+    return formatQuantityWithUnit(item.stock, item.unitType);
   };
 
   const checkStockAvailability = (product, requestedQty) => {
@@ -666,14 +683,15 @@ const PuntoDeVenta = ({ kiosco, ofertas, setGlobalAdminAuthed }) => {
   };
 
   const handleWeightSubmit = () => {
-    const weight = parseFloat(weightInput);
+    const rawWeight = parseFloat(weightInput);
+    const weight = weightProduct ? sanitizeQuantityForUnit(rawWeight, weightProduct.unitType) : rawWeight;
     if (!isNaN(weight) && weight > 0 && weightProduct) {
       
       const currentQty = editingItemId 
         ? 0 
         : (cart.find(p => p.id === weightProduct.id && !p.isCustom)?.qty || 0);
       
-      const newTotalQty = editingItemId ? weight : currentQty + weight;
+      const newTotalQty = sanitizeQuantityForUnit(editingItemId ? weight : currentQty + weight, weightProduct.unitType);
       
       const stockCheck = checkStockAvailability(weightProduct, newTotalQty);
       if (!stockCheck.available) {
@@ -688,7 +706,7 @@ const PuntoDeVenta = ({ kiosco, ofertas, setGlobalAdminAuthed }) => {
         }
         const existing = prev.find(p => p.id === weightProduct.id && !p.isCustom);
         if (existing) {
-          return prev.map(p => p.id === weightProduct.id && !p.isCustom ? { ...p, qty: p.qty + weight } : p);
+          return prev.map(p => p.id === weightProduct.id && !p.isCustom ? { ...p, qty: sanitizeQuantityForUnit(p.qty + weight, weightProduct.unitType) } : p);
         }
         return [...prev, { ...weightProduct, qty: weight, isCustom: false }];
       });
@@ -739,7 +757,8 @@ const PuntoDeVenta = ({ kiosco, ofertas, setGlobalAdminAuthed }) => {
     const item = cart.find(p => p.id === id);
     if (item && delta > 0) {
        const addition = item.unitType === 'Peso (Kg)' ? 0.1 : (item.unitType === 'Gramos (g)' ? 10 : (item.unitType === 'Litro (L)' ? 0.1 : 1));
-       const stockCheck = checkStockAvailability(item, item.qty + addition);
+       const nextCheckQty = sanitizeQuantityForUnit(item.qty + addition, item.unitType);
+       const stockCheck = checkStockAvailability(item, nextCheckQty);
        if (!stockCheck.available) {
            setAlertMessage(stockCheck.message);
            setActiveModal('alert');
@@ -750,11 +769,11 @@ const PuntoDeVenta = ({ kiosco, ofertas, setGlobalAdminAuthed }) => {
     setCart(prev => prev.map(p => {
       if (p.id === id) {
         if (p.unitType === 'Peso (Kg)' || p.unitType === 'Litro (L)') {
-          const newQty = Math.max(0.001, p.qty + (delta > 0 ? 0.1 : -0.1));
+          const newQty = sanitizeQuantityForUnit(Math.max(0.001, p.qty + (delta > 0 ? 0.1 : -0.1)), p.unitType);
           return { ...p, qty: newQty };
         }
         if (p.unitType === 'Gramos (g)') {
-          const newQty = Math.max(1, p.qty + (delta > 0 ? 10 : -10));
+          const newQty = sanitizeQuantityForUnit(Math.max(1, p.qty + (delta > 0 ? 10 : -10)), p.unitType);
           return { ...p, qty: newQty };
         }
         const newQty = Math.max(1, p.qty + delta);
@@ -848,21 +867,7 @@ const PuntoDeVenta = ({ kiosco, ofertas, setGlobalAdminAuthed }) => {
     setActiveModal(null);
   };
 
-  const getCartItemTotal = (item) => {
-    if (item.isService) {
-      let insumosCost = 0;
-      if (item.components && item.components.length > 0) {
-         item.components.forEach(comp => {
-            const compProduct = products.find(p => p.id === comp.productId || p.id === Number(comp.productId));
-            if (compProduct) {
-               insumosCost += (compProduct.price * (comp.qty || 1));
-            }
-         });
-      }
-      return item.price + (insumosCost * item.qty);
-    }
-    return item.price * item.qty;
-  };
+  const getCartItemTotal = (item) => calculateCartItemTotal(item, products);
 
   const subtotal = Math.round(cart.reduce((acc, item) => acc + getCartItemTotal(item), 0) * 100) / 100;
   
@@ -1016,7 +1021,7 @@ const PuntoDeVenta = ({ kiosco, ofertas, setGlobalAdminAuthed }) => {
             }}>
               {kiosco.businessConfig?.storeName || 'Mi Negocio'}
             </h1>
-            <UpdateNotificationPill kiosco={kiosco} />
+            <UpdateNotificationPill kiosco={kiosco} isSaleInProgress={isSaleInProgress} />
           </div>
         </div>
 
@@ -1051,84 +1056,14 @@ const PuntoDeVenta = ({ kiosco, ofertas, setGlobalAdminAuthed }) => {
       {ofertas && <OfertasBannerWidget ofertas={ofertas} />}
 
       {/* FASE 11: Banner de sugerencia de reposición inteligente */}
-      {activeReplenishment && (
-        <div style={{
-          margin: '0 0 10px 0',
-          padding: '8px 14px',
-          backgroundColor: '#EFF6FF',
-          border: '1px solid #BFDBFE',
-          borderRadius: 'var(--radius-md)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '12px',
-          animation: 'fadeIn 0.2s ease-out'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-            <span style={{
-              backgroundColor: '#DBEAFE',
-              color: '#1D4ED8',
-              fontSize: '11px',
-              fontWeight: 700,
-              padding: '2px 6px',
-              borderRadius: '4px',
-              textTransform: 'uppercase',
-              letterSpacing: '0.04em',
-              whiteSpace: 'nowrap'
-            }}>
-              💡 Sugerencia de Reposición
-            </span>
-            <span style={{ fontSize: '13px', color: '#1E3A8A', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              Quedan <strong>{activeReplenishment.product.stock || 0}u</strong> de <strong>{activeReplenishment.product.name}</strong> · Oferta: <strong>{activeReplenishment.campaign.title}</strong> (${activeReplenishment.campaign.price?.toLocaleString('es-AR')}) con <strong>{activeReplenishment.campaign.supplierName}</strong>
-            </span>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
-            <button
-              type="button"
-              className="btn btn-outline"
-              onClick={() => ofertas.openCampaignDetail && ofertas.openCampaignDetail(activeReplenishment.campaign)}
-              style={{
-                padding: '4px 10px',
-                fontSize: '12px',
-                fontWeight: 600,
-                color: '#1D4ED8',
-                borderColor: '#93C5FD',
-                backgroundColor: '#FFFFFF',
-                borderRadius: '6px'
-              }}
-            >
-              Ver Oferta
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => ofertas.handleWhatsAppClick && ofertas.handleWhatsAppClick(activeReplenishment.campaign)}
-              style={{
-                padding: '4px 10px',
-                fontSize: '12px',
-                fontWeight: 600,
-                backgroundColor: '#16A34A',
-                borderColor: '#16A34A',
-                color: '#FFFFFF',
-                borderRadius: '6px'
-              }}
-            >
-              Pedir WhatsApp
-            </button>
-            <button
-              type="button"
-              className="btn-icon"
-              onClick={() => setDismissedReplenishmentIds(prev => [...prev, activeReplenishment.product.id])}
-              title="Descartar sugerencia"
-              style={{ padding: '4px', color: '#64748B' }}
-            >
-              <X size={16} />
-            </button>
-          </div>
-        </div>
-      )}
+      <ReplenishmentSuggestionBar
+        opportunities={replenishmentOpportunities}
+        onViewOffer={(campaign) => ofertas?.openCampaignDetail && ofertas.openCampaignDetail(campaign)}
+        onWhatsAppClick={(campaign) => ofertas?.handleWhatsAppClick && ofertas.handleWhatsAppClick(campaign)}
+        onDismiss={(productId) => setDismissedReplenishmentIds(prev => (prev.includes(productId) ? prev : [...prev, productId]))}
+      />
 
-      {ofertas && (
+      {ofertas?.showAds && (
         <OfertaDetailModal
           campaign={ofertas.selectedCampaign}
           isOpen={ofertas.isModalOpen}
@@ -1154,14 +1089,12 @@ const PuntoDeVenta = ({ kiosco, ofertas, setGlobalAdminAuthed }) => {
                            const val = e.target.value;
                            setSearch(val);
                            setSelectedSearchIndex(0);
-                           // Agregar al carrito inmediatamente si hay coincidencia exacta del código
-                           if (val.trim() !== '') {
-                             const exactMatch = products.find(p => (p.code === val.trim() || p.sku === val.trim()) && p.isActive);
-                             if (exactMatch) {
-                               addToCart(exactMatch);
-                               setSearch('');
-                               setSelectedSearchIndex(0);
-                             }
+                           // Agregar inmediatamente solo códigos de barras completos (>= 8 chars) sin colisión de prefijo
+                           const autoMatch = resolveBarcodeAutoAdd(val, products);
+                           if (autoMatch) {
+                             addToCart(autoMatch);
+                             setSearch('');
+                             setSelectedSearchIndex(0);
                            }
                          }}
                          onKeyDown={(e) => {
@@ -1185,19 +1118,7 @@ const PuntoDeVenta = ({ kiosco, ofertas, setGlobalAdminAuthed }) => {
                                e.preventDefault();
                                e.stopPropagation();
 
-                               // 1. Si hay opciones mostradas en el dropdown filtrado, tomar la opción seleccionada o la primera
-                               if (filteredProducts.length > 0) {
-                                 const targetIndex = (selectedSearchIndex >= 0 && selectedSearchIndex < filteredProducts.length)
-                                   ? selectedSearchIndex
-                                   : 0;
-                                 addToCart(filteredProducts[targetIndex]);
-                                 setSearch('');
-                                 setSelectedSearchIndex(0);
-                                 return;
-                               }
-
-                               // 2. Si no hay dropdown pero coincide por código, SKU o nombre completo exacto o parcial
-                               const match = products.find(p => (p.code === val || p.sku === val || p.name.toLowerCase() === val.toLowerCase() || p.name.toLowerCase().includes(val.toLowerCase())) && p.isActive);
+                               const match = resolveSearchEnterProduct(val, products, filteredProducts, selectedSearchIndex);
                                if (match) {
                                  addToCart(match);
                                  setSearch('');
@@ -1216,7 +1137,7 @@ const PuntoDeVenta = ({ kiosco, ofertas, setGlobalAdminAuthed }) => {
                         <SearchCode size={18} style={{ marginRight: '4px' }}/> Precio
                       </button>
                   </div>
-                  {search && filteredProducts.length > 0 && !products.find(p => (p.code === search || p.sku === search) && p.isActive) && (
+                  {search && filteredProducts.length > 0 && (
                      <div onMouseDown={e => e.preventDefault()} style={{ position: 'absolute', top: '100%', left: '16px', right: '16px', zIndex: 10, backgroundColor: 'white', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', boxShadow: 'var(--shadow-md)', maxHeight: '300px', overflowY: 'auto', marginTop: '4px' }}>
                         {filteredProducts.map((item, index) => {
                            const isSelected = index === selectedSearchIndex;
@@ -1262,14 +1183,14 @@ const PuntoDeVenta = ({ kiosco, ofertas, setGlobalAdminAuthed }) => {
                       <div className="item-price" style={{ color: 'var(--color-primary)', fontWeight: 700 }}>
                         {formatCur(getCartItemTotal(item))} 
                         <span style={{ fontSize: '12px', color: 'var(--color-text-muted)', fontWeight: 'normal' }}>
-                          ({formatCur(item.price)} {item.unitType === 'Peso (Kg)' ? 'c/Kg' : (item.unitType === 'Gramos (g)' ? 'c/g' : (['Caja', 'Pack', 'Bolsa', 'Litro (L)'].includes(item.unitType) ? `c/${item.unitType.split(' ')[0]}` : 'c/u'))})
+                          ({formatCur(item.price)} {getPricePerUnitLabel(item.unitType)})
                         </span>
                       </div>
                     </div>
                     <div className="item-actions" style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                       <div className="qty-controls" style={{ display: 'flex', alignItems: 'center', backgroundColor: '#f1f3f5', borderRadius: '20px', padding: '4px' }}>
                         <button className="qty-btn" onClick={() => updateQty(item.id, -1)} style={{ width: '30px', height: '30px', display: 'flex', justifyContent: 'center', alignItems: 'center', backgroundColor: 'white', borderRadius: '50%', border: 'none', boxShadow: 'var(--shadow-sm)' }}><Minus size={16} /></button>
-                        <span className="qty" style={{ width: 'auto', minWidth: '40px', padding: '0 4px', textAlign: 'center', fontWeight: 600, fontSize: '16px' }}>{item.unitType === 'Peso (Kg)' ? `${Number(item.qty).toFixed(3)} Kg` : (item.unitType === 'Gramos (g)' ? `${item.qty} g` : (['Caja', 'Pack', 'Bolsa', 'Litro (L)'].includes(item.unitType) ? `${item.qty} ${item.unitType.split(' ')[0]}` : item.qty))}</span>
+                        <span className="qty" style={{ width: 'auto', minWidth: '40px', padding: '0 4px', textAlign: 'center', fontWeight: 600, fontSize: '16px' }}>{formatQuantityWithUnit(item.qty, item.unitType, { bareUnit: true })}</span>
                         <button className="qty-btn" onClick={() => updateQty(item.id, 1)} style={{ width: '30px', height: '30px', display: 'flex', justifyContent: 'center', alignItems: 'center', backgroundColor: 'white', borderRadius: '50%', border: 'none', boxShadow: 'var(--shadow-sm)' }}><Plus size={16} /></button>
                       </div>
                       {(item.unitType === 'Peso (Kg)' || item.unitType === 'Gramos (g)' || item.unitType === 'Litro (L)' || item.isCustom) && (
@@ -2050,7 +1971,12 @@ const PuntoDeVenta = ({ kiosco, ofertas, setGlobalAdminAuthed }) => {
                   setPriceInput(p);
                   const price = parseFloat(p);
                   if (!isNaN(price) && weightProduct && weightProduct.price > 0) {
-                    setWeightInput((price / weightProduct.price).toFixed(3));
+                    const computedQty = price / weightProduct.price;
+                    setWeightInput(
+                      weightProduct.unitType === 'Gramos (g)'
+                        ? String(sanitizeQuantityForUnit(computedQty, 'Gramos (g)'))
+                        : computedQty.toFixed(3)
+                    );
                   } else {
                     setWeightInput('');
                   }
@@ -2071,7 +1997,7 @@ const PuntoDeVenta = ({ kiosco, ofertas, setGlobalAdminAuthed }) => {
                 type="text" 
                 inputMode="numeric"
                 className="input" 
-                placeholder="Ej: 0.500" 
+                placeholder={weightProduct?.unitType === 'Gramos (g)' ? 'Ej: 250' : (weightProduct?.unitType === 'Litro (L)' ? 'Ej: 1.500' : 'Ej: 0.500')} 
                 value={weightInput} 
                 onChange={e => {
                   const w = e.target.value.replace(/[^0-9.]/g, '');
@@ -2242,7 +2168,7 @@ const PuntoDeVenta = ({ kiosco, ofertas, setGlobalAdminAuthed }) => {
               <tbody>
                 {cart.map((item, idx) => (
                   <tr key={idx} style={{ borderBottom: '1px solid var(--color-border)' }}>
-                    <td style={{ padding: '8px', whiteSpace: 'nowrap' }}>{item.unitType === 'Peso (Kg)' ? `${Number(item.qty).toFixed(3)} Kg` : (item.unitType === 'Gramos (g)' ? `${item.qty} g` : (['Caja', 'Pack', 'Bolsa', 'Litro (L)'].includes(item.unitType) ? `${item.qty} ${item.unitType.split(' ')[0]}` : `${item.qty}x`))}</td>
+                    <td style={{ padding: '8px', whiteSpace: 'nowrap' }}>{formatQuantityWithUnit(item.qty, item.unitType, { unitSuffix: 'x' })}</td>
                     <td style={{ padding: '8px', fontWeight: 500 }}>{item.name}</td>
                     <td style={{ padding: '8px', textAlign: 'right', color: 'var(--color-text-muted)', whiteSpace: 'nowrap' }}>{formatCur(item.price)}</td>
                     <td style={{ padding: '8px', textAlign: 'right', fontWeight: 600, whiteSpace: 'nowrap' }}>{formatCur(getCartItemTotal(item))}</td>

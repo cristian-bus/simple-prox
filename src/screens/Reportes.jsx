@@ -1,6 +1,7 @@
 // src/screens/Reportes.jsx
 import React, { useState } from 'react';
 import { DollarSign, ShoppingBag, Package, X, FileText, ChevronLeft, ChevronRight, Archive, Calendar, AlertTriangle, TrendingUp, Filter } from 'lucide-react';
+import { formatQuantityWithUnit } from '../utils/unitFormat';
 
 const formatCur = (num) => `$ ${num.toLocaleString('es-AR')}`;
 
@@ -563,16 +564,17 @@ const Reportes = ({ kiosco }) => {
                              <div style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
                                {item.isService ? (
                                   <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', marginTop: '2px' }}>
-                                    <span>Base del servicio: {formatCur(item.price)}</span>
+                                    <span>Servicio: {item.qty || 1} x {formatCur(item.price)}</span>
                                     {item.components && item.components.length > 0 && item.components.map((comp, i) => {
                                       const compProduct = products.find(p => p.id === comp.productId || p.id === Number(comp.productId));
                                       const compPrice = compProduct ? compProduct.price : 0;
                                       const compName = compProduct ? compProduct.name : 'Insumo';
-                                      return <span key={i}>{compName}: {item.qty} u x {formatCur(compPrice)}</span>;
+                                      const totalCompQty = (Number(comp.qty) || 1) * (Number(item.qty) || 1);
+                                      return <span key={i}>{compName}: {totalCompQty} u x {formatCur(compPrice)}</span>;
                                     })}
                                   </div>
                                ) : (
-                                  `${item.unitType === 'Peso (Kg)' ? `${Number(item.qty).toFixed(3)} Kg` : `${item.qty} u`} x ${formatCur(item.price)}`
+                                  `${formatQuantityWithUnit(item.qty, item.unitType)} x ${formatCur(item.price)}`
                                )}
                              </div>
                          </div>

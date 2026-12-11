@@ -9,9 +9,11 @@ import {
 } from '../services/adSyncEngine.js';
 import { isCampaignEligibleForCommerce, getCampaignStatus } from '../utils/b2bUtils.js';
 import { getLowStockReplenishmentOpportunities } from '../utils/stockOfferMatcher.js';
-import { getCommerceProfile } from '../services/installationService.js';
+import { getCommerceProfile, isValidProLicense } from '../services/installationService.js';
 import { getRemoteConfig, subscribeRemoteConfig } from '../services/remoteConfigService.js';
 import { APP_VERSION } from '../constants/version.js';
+import { isB2BEligibleBusinessType, getRemoteBusinessType } from '../utils/businessTypes.js';
+import { getOutbox } from '../services/syncService.js';
 
 const IMPRESSION_COOLDOWN_MS = 5 * 60 * 1000; // 5 minutos de cooldown por campaña
 const DWELL_TIME_MS = 2000; // 2 segundos continuos de exposición requeridos
@@ -122,19 +124,90 @@ export function useOfertas(kiosco, isScreenActive = true) {
     return subscribeRemoteConfig(setRemoteConfig);
   }, []);
 
-  const isKiosco = (businessConfig.businessType || '').trim().toLowerCase() === 'kiosco';
-  const isPro = (businessConfig.plan || '').toLowerCase() === 'pro';
-  
-  // Respetar flags globales de Remote Config y preferencias de plan Pro
+  const isKiosco = isB2BEligibleBusinessType(businessConfig.businessType);
+  const declaredPro = (businessConfig.plan || '').toLowerCase() === 'pro';
+  const effectiveMerchantIdForPro = commerceProfile.installationId || businessConfig.installationId || '';
+
+  // Autoridad criptográfica para hideAds: verificar certificado Ed25519 Pro cuando plan === 'Pro'
+  const candidateProToken = useMemo(() => {
+    if (!declaredPro) return '';
+    if (businessConfig.licenseKey && String(businessConfig.licenseKey).trim()) {
+      return String(businessConfig.licenseKey).trim();
+    }
+    try {
+      const storedToken = typeof localStorage !== 'undefined' ? localStorage.getItem('kioscoprox_license_token') : '';
+      return storedToken ? storedToken.trim() : '';
+    } catch {
+      return '';
+    }
+  }, [declaredPro, businessConfig.licenseKey]);
+
+  const [proLicenseStatus, setProLicenseStatus] = useState(() => {
+    if (!declaredPro) return 'none';
+    if (candidateProToken && (candidateProToken.includes('.') || (import.meta.env?.DEV && candidateProToken === 'DEV_SIMULATED_PRO_LICENSE'))) {
+      return 'checking';
+    }
+    return 'invalid';
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!declaredPro) {
+      setProLicenseStatus('none');
+      return;
+    }
+    if (!candidateProToken || !effectiveMerchantIdForPro) {
+      setProLicenseStatus('invalid');
+      return;
+    }
+    setProLicenseStatus('checking');
+    isValidProLicense(effectiveMerchantIdForPro, candidateProToken)
+      .then((valid) => {
+        if (!cancelled) {
+          setProLicenseStatus(valid ? 'valid' : 'invalid');
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setProLicenseStatus('invalid');
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [declaredPro, candidateProToken, effectiveMerchantIdForPro]);
+
+  // Mientras se verifica un certificado Pro con firma candidata (<5ms) se evita parpadeo de banners;
+  // si la verificación criptográfica falla, hideAds se ignora y se fuerza la publicidad del Plan Básico.
+  const canHideAds = declaredPro && (proLicenseStatus === 'valid' || proLicenseStatus === 'checking');
+
+  // Respetar flags globales de Remote Config y preferencias de plan Pro verificado
   const b2bGloballyEnabled = remoteConfig.b2bEnabled !== false;
   const bannerGloballyEnabled = remoteConfig.bannerEnabled !== false;
-  const showAds = b2bGloballyEnabled && bannerGloballyEnabled && isKiosco && (!isPro || !businessConfig.hideAds);
+  const showAds = b2bGloballyEnabled && bannerGloballyEnabled && isKiosco && !(canHideAds && Boolean(businessConfig.hideAds));
+
+  const showAdsRef = useRef(showAds);
+  const syncEpochRef = useRef(0);
+  useEffect(() => {
+    if (showAdsRef.current !== showAds) {
+      showAdsRef.current = showAds;
+      syncEpochRef.current += 1;
+    }
+  }, [showAds]);
 
   const [rawCampaigns, setRawCampaigns] = useState(() => getCachedCampaigns());
   const [bannerIndex, setBannerIndex] = useState(0);
   const [selectedCampaign, setSelectedCampaign] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+
+  // Al desactivar publicidad, cerrar inmediatamente cualquier modal abierto y limpiar selección
+  useEffect(() => {
+    if (!showAds) {
+      setIsModalOpen(false);
+      setSelectedCampaign(null);
+    }
+  }, [showAds]);
 
   const effectiveCommerceProfile = useMemo(() => {
     return {
@@ -157,6 +230,7 @@ export function useOfertas(kiosco, isScreenActive = true) {
       installationId: merchantId,
       commerceId: effectiveCommerceProfile.commerceId,
       storeName: effectiveStoreName,
+      businessType: getRemoteBusinessType(businessConfig.businessType || effectiveCommerceProfile.businessType),
       plan: businessConfig.plan || 'Básico',
       provinceCode: effectiveCommerceProfile.provinceCode,
       provinceName: effectiveCommerceProfile.provinceName,
@@ -168,11 +242,12 @@ export function useOfertas(kiosco, isScreenActive = true) {
       appVersion: APP_VERSION,
       city
     }).catch(() => {});
-  }, [merchantId, effectiveStoreName, businessConfig.plan, effectiveCommerceProfile.provinceCode, effectiveCommerceProfile.cityCode]);
+  }, [merchantId, effectiveStoreName, businessConfig.plan, businessConfig.businessType, effectiveCommerceProfile.provinceCode, effectiveCommerceProfile.cityCode]);
 
-  // Filtrar estrictamente sólo las campañas con estado "active", vigentes y elegibles geográficamente
+  // Filtrar estrictamente sólo las campañas con estado "active", vigentes y elegibles geográficamente.
+  // Si showAds es false, retornar siempre lista vacía para aislar todas las superficies B2B de caché previo.
   const campaigns = useMemo(() => {
-    if (!Array.isArray(rawCampaigns)) return [];
+    if (!showAds || !Array.isArray(rawCampaigns)) return [];
     return rawCampaigns.filter(c => {
       const st = (c.status || 'active').toLowerCase();
       const isActive = st === 'active' || st === 'activa';
@@ -185,12 +260,12 @@ export function useOfertas(kiosco, isScreenActive = true) {
       // Matching geográfico automático
       return isCampaignEligibleForCommerce(c, effectiveCommerceProfile);
     });
-  }, [rawCampaigns, effectiveCommerceProfile]);
+  }, [showAds, rawCampaigns, effectiveCommerceProfile]);
 
   // Prioridad contextual moderada en la rotación según stock bajo y servicio premium (isSmartAdvertising)
   const bannerCampaigns = useMemo(() => {
-    if (!Array.isArray(campaigns) || campaigns.length <= 1 || !Array.isArray(products) || products.length === 0) {
-      return campaigns;
+    if (!showAds || !Array.isArray(campaigns) || campaigns.length <= 1 || !Array.isArray(products) || products.length === 0) {
+      return showAds ? campaigns : [];
     }
 
     // REGLA OBLIGATORIA: Solo campañas elegibles con isSmartAdvertising === true pueden recibir prioridad contextual
@@ -206,10 +281,12 @@ export function useOfertas(kiosco, isScreenActive = true) {
 
     const contextualIds = new Set(opportunities.map(o => o.campaign.id));
     return buildPriorityRotationSequence(campaigns, contextualIds);
-  }, [campaigns, products]);
+  }, [showAds, campaigns, products]);
 
-  // Recarga manual
+  // Recarga manual (bloqueada cuando publicidad está desactivada y protegida contra respuestas tardías)
   const refetch = useCallback(async () => {
+    if (!showAdsRef.current) return;
+    const reqEpoch = syncEpochRef.current;
     setLoading(true);
     try {
       const activeCamps = await syncCampaignsRemotely({
@@ -222,7 +299,7 @@ export function useOfertas(kiosco, isScreenActive = true) {
         appVersion: APP_VERSION,
         city
       });
-      if (Array.isArray(activeCamps)) {
+      if (showAdsRef.current && syncEpochRef.current === reqEpoch && Array.isArray(activeCamps)) {
         setRawCampaigns(activeCamps);
       }
     } catch (e) {
@@ -266,11 +343,48 @@ export function useOfertas(kiosco, isScreenActive = true) {
     };
   }, []);
 
+  // Drenaje preservador de eventos históricos válidos ya encolados (incluso si showAds pasa a false)
+  // Nunca crea eventos nuevos ni sincroniza campañas cuando showAds es false.
+  useEffect(() => {
+    const hasQueuedEvents = () => {
+      try {
+        const outbox = getOutbox();
+        if (Array.isArray(outbox) && outbox.some(item => item?.type === 'CAMPAIGN_EVENT')) {
+          return true;
+        }
+        const legacyRaw = typeof localStorage !== 'undefined' ? localStorage.getItem('kioscoprox_pending_events') : null;
+        if (legacyRaw) {
+          const parsed = JSON.parse(legacyRaw);
+          if (Array.isArray(parsed) && parsed.length > 0) return true;
+        }
+      } catch {
+        return false;
+      }
+      return false;
+    };
+
+    const tryFlushHistorical = () => {
+      if (hasQueuedEvents()) {
+        flushPendingEvents(merchantId);
+      }
+    };
+
+    tryFlushHistorical();
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('online', tryFlushHistorical);
+      return () => window.removeEventListener('online', tryFlushHistorical);
+    }
+  }, [merchantId]);
+
   useEffect(() => {
     if (!showAds) return;
 
     let mounted = true;
+    const effectEpoch = syncEpochRef.current;
+
     const runSync = async (isInitial = false) => {
+      if (!showAdsRef.current || syncEpochRef.current !== effectEpoch) return;
       try {
         const activeCamps = await syncCampaignsRemotely({
           installationId: merchantId,
@@ -282,7 +396,8 @@ export function useOfertas(kiosco, isScreenActive = true) {
           appVersion: APP_VERSION,
           city
         });
-        if (mounted && Array.isArray(activeCamps)) {
+        // Descartar respuestas asíncronas que lleguen luego de desactivar publicidad
+        if (mounted && showAdsRef.current && syncEpochRef.current === effectEpoch && Array.isArray(activeCamps)) {
           setRawCampaigns(activeCamps);
         }
       } catch (err) {
@@ -294,11 +409,13 @@ export function useOfertas(kiosco, isScreenActive = true) {
       isInitialMount.current = false;
       runSync(true);
       flushPendingEvents(merchantId);
+    } else {
+      runSync(false);
     }
 
     // Reaccionar inmediatamente a la recuperación de conexión a Internet
     const handleOnline = () => {
-      if (mounted) {
+      if (mounted && showAdsRef.current && syncEpochRef.current === effectEpoch) {
         runSync(false);
         flushPendingEvents(merchantId);
       }
@@ -389,9 +506,9 @@ export function useOfertas(kiosco, isScreenActive = true) {
 
   // Campaña activa resuelta desde la secuencia ponderada real
   const activeCampaign = useMemo(() => {
-    if (bannerCampaigns.length === 0) return null;
+    if (!showAds || bannerCampaigns.length === 0) return null;
     return bannerCampaigns[bannerIndex % bannerCampaigns.length];
-  }, [bannerCampaigns, bannerIndex]);
+  }, [showAds, bannerCampaigns, bannerIndex]);
 
   // Índice de la campaña activa dentro del catálogo único para sincronizar los indicadores y contadores del UI
   const currentAdIndex = useMemo(() => {
@@ -423,6 +540,7 @@ export function useOfertas(kiosco, isScreenActive = true) {
       const currentLastTracked = lastImpressionMapRef.current.get(campaignId);
 
       if (
+        showAdsRef.current &&
         isScreenActive &&
         isDocVisible &&
         isDocFocused &&
@@ -441,8 +559,9 @@ export function useOfertas(kiosco, isScreenActive = true) {
     return () => clearTimeout(timer);
   }, [activeCampaign?.id, showAds, merchantId, isScreenActive, isWindowVisible]);
 
-  // Abrir detalle de la oferta (protegido contra rebote, doble clic y event bubbling)
+  // Abrir detalle de la oferta (protegido contra rebote, doble clic, event bubbling y estado !showAds)
   const openCampaignDetail = useCallback((campaignOrEvent) => {
+    if (!showAdsRef.current) return;
     let campaign = campaignOrEvent;
     if (campaign && (campaign.nativeEvent || campaign.type === 'click')) {
       campaign = null;
@@ -479,8 +598,9 @@ export function useOfertas(kiosco, isScreenActive = true) {
     setSelectedCampaign(null);
   }, []);
 
-  // Click en WhatsApp (protegido contra clics repetidos)
+  // Click en WhatsApp (protegido contra clics repetidos y estado !showAds)
   const handleWhatsAppClick = useCallback((campaignOrEvent) => {
+    if (!showAdsRef.current) return;
     let campaign = campaignOrEvent;
     if (campaign && (campaign.nativeEvent || campaign.type === 'click')) {
       campaign = null;

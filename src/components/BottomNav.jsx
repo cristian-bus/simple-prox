@@ -15,8 +15,9 @@ import {
   Tag
 } from 'lucide-react';
 import { subscribeUpdate, UPDATE_STATUS } from '../services/updateService';
+import { isBarberiaBusinessType, isB2BEligibleBusinessType } from '../utils/businessTypes';
 
-const BottomNav = ({ currentScreen, setCurrentScreen, activeUser, navCollapsed, setNavCollapsed, kiosco }) => {
+const BottomNav = ({ currentScreen, setCurrentScreen, activeUser, navCollapsed, setNavCollapsed, kiosco, ofertas }) => {
   const [updateReady, setUpdateReady] = useState(false);
 
   useEffect(() => {
@@ -42,8 +43,11 @@ const BottomNav = ({ currentScreen, setCurrentScreen, activeUser, navCollapsed, 
   const currentUserRole = activeUser ? activeUser.role : 'Admin';
   const navItems = allNavItems.filter(item => {
     if (!item.roles.includes(currentUserRole)) return false;
-    if (item.id === 'turnos' && kiosco?.businessConfig?.businessType?.toLowerCase() !== 'barberia') return false;
-    if (item.id === 'ofertas' && kiosco?.businessConfig?.businessType !== 'kiosco') return false;
+    if (item.id === 'turnos' && !isBarberiaBusinessType(kiosco?.businessConfig?.businessType)) return false;
+    if (item.id === 'ofertas') {
+      const canShowOffersTab = ofertas ? Boolean(ofertas.showAds) : isB2BEligibleBusinessType(kiosco?.businessConfig?.businessType);
+      if (!canShowOffersTab) return false;
+    }
     return true;
   });
 

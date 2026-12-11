@@ -16,12 +16,13 @@ import ActivationGuard from './components/ActivationGuard';
 import { useKiosco } from './hooks/useKiosco';
 import Ofertas from './screens/Ofertas';
 import { useOfertas } from './hooks/useOfertas';
+import { hasActiveSaleOperation } from './services/updateService';
 
 function App() {
   const [currentScreen, setCurrentScreen] = useState('punto-venta');
   const [globalAdminAuthed, setGlobalAdminAuthed] = useState(false);
   const [navCollapsed, setNavCollapsed] = useState(false);
-  const [showCloseModal, setShowCloseModal] = useState(false);
+  const [closeModalMode, setCloseModalMode] = useState(null); // null | 'active-sale' | 'open-caja'
   
   // License States
   const [licenseChecked, setLicenseChecked] = useState(false);
@@ -54,6 +55,13 @@ function App() {
     }
   };
 
+  // Si la publicidad B2B está desactivada (rubro no elegible o Pro con hideAds), impedir acceso directo a la pantalla Ofertas
+  useEffect(() => {
+    if (currentScreen === 'ofertas' && !ofertas.showAds) {
+      setCurrentScreen('punto-venta');
+    }
+  }, [currentScreen, ofertas.showAds]);
+
   // Si abren u operan la caja o cambia el operador activo, resetear el authed global para mantener candado
   React.useEffect(() => {
      if(kiosco.caja.isOpen) {
@@ -77,8 +85,12 @@ function App() {
   useEffect(() => {
     if (window.api && window.api.onAppCloseRequested) {
       const handleCloseRequested = () => {
+        if (hasActiveSaleOperation()) {
+          setCloseModalMode('active-sale');
+          return;
+        }
         if (kiosco.caja?.isOpen) {
-          setShowCloseModal(true);
+          setCloseModalMode('open-caja');
         } else {
           window.api.confirmClose();
         }
@@ -92,6 +104,10 @@ function App() {
   }, [kiosco.caja?.isOpen]);
 
   const confirmAppClose = () => {
+    if (hasActiveSaleOperation()) {
+      setCloseModalMode('active-sale');
+      return;
+    }
     if (window.api && window.api.confirmClose) {
       window.api.confirmClose();
     }
@@ -206,9 +222,11 @@ function App() {
         <div style={{ display: currentScreen === 'punto-venta' ? 'block' : 'none', height: '100%' }}>
           <PuntoDeVenta kiosco={kiosco} ofertas={ofertas} setGlobalAdminAuthed={setGlobalAdminAuthed} />
         </div>
-        <div style={{ display: currentScreen === 'ofertas' ? 'block' : 'none', height: '100%' }}>
-          <Ofertas ofertas={ofertas} kiosco={kiosco} />
-        </div>
+        {ofertas.showAds && (
+          <div style={{ display: currentScreen === 'ofertas' ? 'block' : 'none', height: '100%' }}>
+            <Ofertas ofertas={ofertas} kiosco={kiosco} />
+          </div>
+        )}
         <div style={{ display: currentScreen === 'productos' ? 'block' : 'none', height: '100%' }}>
           <Productos kiosco={kiosco} />
         </div>
@@ -276,9 +294,35 @@ function App() {
 
       </main>
       
-      <BottomNav currentScreen={currentScreen} setCurrentScreen={setCurrentScreen} activeUser={activeUser} navCollapsed={navCollapsed} setNavCollapsed={setNavCollapsed} kiosco={kiosco} />
+      <BottomNav currentScreen={currentScreen} setCurrentScreen={setCurrentScreen} activeUser={activeUser} navCollapsed={navCollapsed} setNavCollapsed={setNavCollapsed} kiosco={kiosco} ofertas={ofertas} />
 
-      {showCloseModal && (
+      {closeModalMode === 'active-sale' && (
+        <div className="modal-overlay" style={{ zIndex: 99999 }}>
+          <div className="modal-content" style={{ maxWidth: '420px', textAlign: 'center', padding: '32px' }}>
+            <h3 style={{ color: '#dc2626', marginTop: 0, fontSize: '20px', fontWeight: 'bold' }}>Hay una venta en curso</h3>
+            <p style={{ color: '#495057', fontSize: '15px', lineHeight: '1.5' }}>
+              Tenés un carrito, cobro o carga de producto sin finalizar.
+              <br/><br/>
+              Finalizá o cancelá la operación en Ventas antes de cerrar el sistema para evitar la pérdida de datos.
+            </p>
+            <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', marginTop: '24px' }}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  setCloseModalMode(null);
+                  setCurrentScreen('punto-venta');
+                }}
+                style={{ flex: 1 }}
+              >
+                Volver a Ventas
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {closeModalMode === 'open-caja' && (
         <div className="modal-overlay" style={{ zIndex: 99999 }}>
           <div className="modal-content" style={{ maxWidth: '400px', textAlign: 'center', padding: '32px' }}>
             <h3 style={{ color: '#e03131', marginTop: 0, fontSize: '20px', fontWeight: 'bold' }}>Hay un turno abierto</h3>
@@ -290,7 +334,7 @@ function App() {
               ¿Estás seguro de que deseas salir?
             </p>
             <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', marginTop: '24px' }}>
-              <button className="btn btn-outline" onClick={() => setShowCloseModal(false)} style={{ flex: 1 }}>Cancelar</button>
+              <button className="btn btn-outline" onClick={() => setCloseModalMode(null)} style={{ flex: 1 }}>Cancelar</button>
               <button className="btn btn-primary" onClick={confirmAppClose} style={{ flex: 1, backgroundColor: '#e03131', border: 'none' }}>Sí, salir</button>
             </div>
           </div>

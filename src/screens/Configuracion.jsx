@@ -9,6 +9,8 @@ import { subscribeUpdate, checkForUpdatesManual, applyUpdateSafe, UPDATE_STATUS 
 import { subscribeConnectivity, CONNECTIVITY_STATUS } from '../services/connectivityService';
 import { exportBackupToFile, verifyBackupIntegrity, restoreCommercialBackup } from '../services/backupService.js';
 import { APP_VERSION } from '../constants/version';
+import { normalizeBusinessType, getBusinessTypeLabel, getRemoteBusinessType } from '../utils/businessTypes';
+import { getProductLimitForPlan } from '../utils/planLimits';
 
 const Configuracion = ({ kiosco }) => {
   const profile = getCommerceProfile();
@@ -31,7 +33,7 @@ const Configuracion = ({ kiosco }) => {
     phone: kiosco.businessConfig?.phone || kiosco.businessConfig?.activationData?.telefono || profile.phone || '',
     cuit: kiosco.businessConfig?.cuit || '',
     country: kiosco.businessConfig?.country || 'Argentina',
-    businessType: kiosco.businessConfig?.businessType || profile.businessType || 'Almacén',
+    businessType: normalizeBusinessType(kiosco.businessConfig?.businessType || profile.businessType, 'kiosco'),
     provinceCode: kiosco.businessConfig?.provinceCode || profile.provinceCode || 'AR-D',
     provinceName: kiosco.businessConfig?.provinceName || profile.provinceName || 'San Luis',
     cityCode: kiosco.businessConfig?.cityCode || profile.cityCode || 'SL-CAPITAL',
@@ -123,6 +125,7 @@ const Configuracion = ({ kiosco }) => {
         registerMerchantRemotely({
           installationId: kiosco.businessConfig?.installationId,
           storeName: kiosco.businessConfig?.storeName || kiosco.businessConfig?.name,
+          businessType: getRemoteBusinessType(kiosco.businessConfig?.businessType || profile.businessType),
           plan: 'Pro',
           address: kiosco.businessConfig?.address || kiosco.businessConfig?.activationData?.direccion || '',
           phone: kiosco.businessConfig?.phone || kiosco.businessConfig?.activationData?.telefono || '',
@@ -295,9 +298,14 @@ const Configuracion = ({ kiosco }) => {
   };
 
   const handleSaveBusinessInfo = () => {
+    const persistedBusinessType = normalizeBusinessType(
+      kiosco.businessConfig?.businessType || profile.businessType,
+      'kiosco'
+    );
     const updated = { 
       ...kiosco.businessConfig, 
       ...businessData,
+      businessType: persistedBusinessType,
       storeName: (businessData.storeName || '').trim(),
       name: (businessData.storeName || '').trim(),
       address: (businessData.address || '').trim(),
@@ -313,7 +321,7 @@ const Configuracion = ({ kiosco }) => {
       storeName: (businessData.storeName || '').trim(),
       address: (businessData.address || '').trim(),
       phone: (businessData.phone || '').trim(),
-      businessType: businessData.businessType,
+      businessType: persistedBusinessType,
       provinceCode: businessData.provinceCode,
       provinceName: businessData.provinceName,
       cityCode: businessData.cityCode,
@@ -324,6 +332,7 @@ const Configuracion = ({ kiosco }) => {
     registerMerchantRemotely({
       installationId: kiosco.businessConfig?.installationId,
       storeName: (businessData.storeName || '').trim(),
+      businessType: getRemoteBusinessType(persistedBusinessType),
       address: (businessData.address || '').trim(),
       phone: (businessData.phone || '').trim(),
       provinceCode: businessData.provinceCode,
@@ -398,7 +407,7 @@ const Configuracion = ({ kiosco }) => {
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', color: 'var(--color-secondary)', fontSize: '14px', marginTop: '16px' }}>
               <p>Facturación Electrónica: No</p>
-              <p>Límite de Productos: {kiosco.businessConfig?.plan === 'Pro' ? '2500' : '1000'}</p>
+              <p>Límite de Productos: {getProductLimitForPlan(kiosco.businessConfig?.plan)}</p>
               <p>Límite de Usuarios: {kiosco.businessConfig?.plan === 'Pro' ? 'Ilimitado' : '2'}</p>
             </div>
 
@@ -588,23 +597,20 @@ const Configuracion = ({ kiosco }) => {
               </div>
               <div>
                 <label style={{ display: 'block', fontSize: '14px', fontWeight: 600, marginBottom: '8px' }}>Tipo de negocio</label>
-                <select 
-                  className="input" 
-                  value={businessData.businessType}
-                  onChange={e => setBusinessData({ ...businessData, businessType: e.target.value })}
-                  style={{ padding: '8px 12px', appearance: 'auto' }}
-                >
-                  <option value="Almacén">Almacén</option>
-                  <option value="Kiosco">Kiosco</option>
-                  <option value="Supermercado">Supermercado</option>
-                  <option value="Ferretería">Ferretería</option>
-                  <option value="Indumentaria">Indumentaria</option>
-                  <option value="Servicios">Servicios</option>
-                  <option value="barberia">Barbería</option>
-                  <option value="petshop">Petshop</option>
-                  <option value="libreria">Librería</option>
-                  <option value="Otro">Otro</option>
-                </select>
+                <input
+                  type="text"
+                  className="input"
+                  value={getBusinessTypeLabel(kiosco.businessConfig?.businessType || businessData.businessType)}
+                  readOnly
+                  disabled
+                  title="El rubro del comercio queda definido en la configuración inicial para preservar categorías y compatibilidad."
+                  style={{
+                    padding: '8px 12px',
+                    backgroundColor: 'var(--color-background, #f8fafc)',
+                    color: 'var(--color-text-muted)',
+                    cursor: 'not-allowed'
+                  }}
+                />
               </div>
             </div>
 
