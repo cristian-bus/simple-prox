@@ -2788,9 +2788,6 @@
               <button class="btn btn-primary" onclick="openCreateDistributorModal()">
                 <i data-lucide="plus"></i> Nuevo Distribuidor
               </button>
-              <button class="btn btn-outline" onclick="openImportCatalogModal()" title="Importar catálogo base como registros de referencia de forma explícita" style="color: #38bdf8; border-color: rgba(56, 189, 248, 0.4);">
-                <i data-lucide="download-cloud"></i> Catálogo de Referencia
-              </button>
               <button class="btn btn-outline" onclick="exportDistributorsJSON()">
                 <i data-lucide="download"></i> Exportar JSON
               </button>
@@ -2871,14 +2868,13 @@
             </div>
           </div>
 
-        <div id="distributors-local-cache-banner" style="display: none; margin: 0 0 16px 0; padding: 12px 18px; background: rgba(59, 130, 246, 0.12); border: 1px solid rgba(59, 130, 246, 0.35); border-radius: 12px; align-items: center; justify-content: space-between; gap: 12px;">
+        <div id="distributors-sync-status-banner" style="display: none; margin: 0 0 16px 0; padding: 12px 18px; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.35); border-radius: 12px; align-items: center; justify-content: space-between; gap: 12px;">
             <div style="display: flex; align-items: center; gap: 10px;">
-              <i data-lucide="info" style="color: #60a5fa; width: 20px; height: 20px; flex-shrink: 0;"></i>
-              <span style="font-size: 13px; color: #cbd5e1;">Se detectaron <strong>distribuidores guardados localmente</strong> en este navegador. ¿Deseas revisarlos para migrarlos a Supabase?</span>
+              <i data-lucide="alert-triangle" style="color: #f87171; width: 20px; height: 20px; flex-shrink: 0;"></i>
+              <span id="distributors-sync-status-text" style="font-size: 13px; color: #fecaca;">No se pudo sincronizar distribuidores con Supabase.</span>
             </div>
             <div style="display: flex; gap: 8px;">
-              <button class="btn btn-sm btn-primary" onclick="openReviewLocalStorageModal()" style="font-size: 12px; padding: 4px 10px;">Revisar y Migrar</button>
-              <button class="btn btn-sm btn-outline" onclick="dismissLocalCacheBanner()" style="font-size: 12px; padding: 4px 8px;">Ocultar</button>
+              <button type="button" class="btn btn-sm btn-outline" onclick="loadDistributors()" style="font-size: 12px; padding: 4px 10px;">Reintentar</button>
             </div>
           </div>
 
@@ -4096,6 +4092,18 @@
         } catch(e) {}
       }
       authSession = null;
+      distributorsList = [];
+      distributorsSyncState = {
+        status: 'no_auth',
+        synced: false,
+        message: 'Iniciá sesión como administrador para consultar los distribuidores en Supabase.',
+        httpStatus: null,
+        lastSyncedAt: null
+      };
+      if (typeof refreshDistributorSelects === 'function') refreshDistributorSelects();
+      if (typeof populateDistributorCityOptions === 'function') populateDistributorCityOptions();
+      if (typeof populateFinanceDistributorFilter === 'function') populateFinanceDistributorFilter();
+      if (typeof renderDistributors === 'function') renderDistributors();
       const authOverlay = document.getElementById('auth-overlay');
       if (authOverlay) authOverlay.style.display = 'flex';
       const merchantsList = document.getElementById('merchants-list');
@@ -4135,23 +4143,24 @@
     let campaigns = [];
     let categoriesList = [];
     let distributorsList = [];
+    let distributorsSyncState = {
+      status: 'idle', // 'idle' | 'ok_records' | 'ok_empty' | 'http_error' | 'network_error' | 'no_auth' | 'no_config' | 'invalid_response'
+      synced: false,
+      message: '',
+      httpStatus: null,
+      lastSyncedAt: null
+    };
     let currentStatusFilter = 'all';
     let rawEvents = [];
 
-    // Fallback data
+    // Fallback data (solo rubros estructurales; cero distribuidores ficticios)
     const fallbackCategories = [
       "Todas", "Bebidas", "Golosinas", "Snacks", "Almacén", "Lácteos", 
       "Helados", "Congelados", "Panificados", "Descartables", 
       "Limpieza", "Higiene Personal", "Accesorios", "Otros"
     ];
 
-    const fallbackDistributors = [
-      { id: "dist-mac", name: "Distribuidora MAC", whatsappNumber: "5491144332211", category: "Almacén", provinceCode: "ALL", city: "Nacional", minPurchase: 50000 },
-      { id: "dist-central-sl", name: "Distribuidora Central San Luis", whatsappNumber: "5492664001122", category: "Bebidas", provinceCode: "AR-D", city: "San Luis Capital", minPurchase: 30000 },
-      { id: "dist-el-triunfo", name: "Mayorista El Triunfo", whatsappNumber: "5492664003344", category: "Snacks", provinceCode: "AR-D", city: "San Luis Capital", minPurchase: 25000 },
-      { id: "dist-arcor-oficial", name: "Distribuidora Arcor Oficial", whatsappNumber: "5492664005566", category: "Golosinas", provinceCode: "AR-D", city: "San Luis Capital", minPurchase: 40000 },
-      { id: "dist-coca-femsa", name: "Coca-Cola FEMSA B2B", whatsappNumber: "5491166554433", category: "Bebidas", provinceCode: "ALL", city: "Nacional", minPurchase: 60000 }
-    ];
+    const fallbackDistributors = Object.freeze([]);
 
     // Cargar Categorías Centralizadas
     async function loadCategories() {
@@ -4218,80 +4227,16 @@
       }
     }
 
-    // Cargar Distribuidores Centralizados
+    // Cargar Distribuidores exclusivamente desde Supabase (única fuente de verdad)
     async function loadDistributors() {
-      let baseDistributors = fallbackDistributors;
-      try {
-        const res = await fetch('../public/b2b_distributors.json');
-        if (res.ok) {
-          baseDistributors = await res.json();
-        }
-      } catch (e) {}
-
-      // Intentar cargar desde Supabase si la tabla estuviera disponible
-      await fetchDistributorsFromSupabase();
-      
-      let cached = [];
-      try {
-        const rawCached = localStorage.getItem('kioscoprox_distributors_cache');
-        if (rawCached) cached = JSON.parse(rawCached);
-      } catch (e) {}
-
-      if (distributorsList.length === 0) {
-        if (Array.isArray(cached) && cached.length > 0) {
-          const baseMap = new Map();
-          baseDistributors.forEach(bd => {
-            baseMap.set(bd.id, bd);
-            if (bd.name) baseMap.set(bd.name.toLowerCase().trim(), bd);
-          });
-
-          distributorsList = cached.map(cd => {
-            const canonical = baseMap.get(cd.id) || baseMap.get((cd.name || '').toLowerCase().trim());
-            let prov = cd.provinceCode || cd.province;
-            let city = cd.city;
-
-            // Si en cache estaba como ALL o sin provincia, pero en el catálogo canónico tiene provincia (ej. AR-D San Luis), usar la canónica
-            if ((!prov || prov === 'ALL') && canonical && canonical.provinceCode && canonical.provinceCode !== 'ALL') {
-              prov = canonical.provinceCode;
-              city = canonical.city || city;
-            }
-
-            // Normalización por nombre o teléfono regional evidente
-            const nLower = (cd.name || '').toLowerCase();
-            const wpp = String(cd.whatsappNumber || '');
-            if ((!prov || prov === 'ALL') && (nLower.includes('san luis') || nLower.includes('sanluis') || wpp.startsWith('266') || wpp.startsWith('549266') || wpp.startsWith('54266'))) {
-              prov = 'AR-D';
-              if (!city) city = 'San Luis Capital';
-            } else if ((!prov || prov === 'ALL') && (nLower.includes('córdoba') || nLower.includes('cordoba') || nLower.includes('río cuarto') || nLower.includes('rio cuarto') || nLower.includes(' rc'))) {
-              prov = 'AR-X';
-              if (!city && (nLower.includes('río cuarto') || nLower.includes('rio cuarto') || nLower.includes(' rc'))) city = 'Río Cuarto';
-            }
-
-            return {
-              ...cd,
-              provinceCode: prov || 'ALL',
-              city: city || null
-            };
-          });
-
-          // Agregar distribuidores canónicos faltantes
-          baseDistributors.forEach(bd => {
-            const exists = distributorsList.some(d => d.id === bd.id || (d.name && bd.name && d.name.toLowerCase().trim() === bd.name.toLowerCase().trim()));
-            if (!exists) {
-              distributorsList.push(bd);
-            }
-          });
-        } else {
-          distributorsList = baseDistributors;
-        }
-      }
-
-      saveDistributorsToStorage();
+      const result = await fetchDistributorsFromSupabase();
       refreshDistributorSelects();
       populateDistributorCityOptions();
-      if (document.getElementById('view-distributors') && !document.getElementById('view-distributors').classList.contains('hidden')) {
-        renderDistributors();
+      if (typeof populateFinanceDistributorFilter === 'function') {
+        populateFinanceDistributorFilter();
       }
+      renderDistributors();
+      return result;
     }
 
     function refreshDistributorSelects() {
@@ -8407,9 +8352,12 @@
         document.getElementById('tab-subtitle').innerText = 'Administra los proveedores y mayoristas disponibles para las campañas';
         document.getElementById('view-distributors').classList.remove('hidden');
         document.getElementById('btn-header-new-campaign').style.display = 'none';
-        populateDistributorCityOptions();
-        renderDistributors();
-        checkLocalStorageDistributorsBanner();
+        if (!distributorsSyncState.synced) {
+          loadDistributors();
+        } else {
+          populateDistributorCityOptions();
+          renderDistributors();
+        }
       } else if (tabName === 'finance') {
         document.getElementById('tab-title').innerText = 'Control de Cobros y Finanzas B2B';
         document.getElementById('tab-subtitle').innerText = 'Administración de cuotas publicitarias, pagos, vencimientos y saldos de mayoristas';
@@ -8687,17 +8635,41 @@
         return true;
       });
 
+      const syncBanner = document.getElementById('distributors-sync-status-banner');
+      const syncBannerText = document.getElementById('distributors-sync-status-text');
+      const hasSyncIssue = !distributorsSyncState.synced && distributorsSyncState.status !== 'idle';
+      if (syncBanner) {
+        if (hasSyncIssue) {
+          if (syncBannerText) syncBannerText.textContent = distributorsSyncState.message || 'No se pudo sincronizar distribuidores con Supabase.';
+          syncBanner.style.display = 'flex';
+        } else {
+          syncBanner.style.display = 'none';
+        }
+      }
+
       const dHeaderCounter = document.getElementById('distributors-header-counter');
       if (dHeaderCounter) {
-        if (filtered.length !== activeDistributors.length) {
+        if (hasSyncIssue) {
+          dHeaderCounter.innerText = 'Sin sincronización';
+        } else if (filtered.length !== activeDistributors.length) {
           dHeaderCounter.innerText = `${filtered.length} de ${activeDistributors.length} distribuidores`;
         } else {
           dHeaderCounter.innerText = `${activeDistributors.length} ${activeDistributors.length === 1 ? 'distribuidor' : 'distribuidores'} en directorio`;
         }
       }
 
+      if (hasSyncIssue) {
+        const safeErrMsg = (distributorsSyncState.message || 'Error al cargar distribuidores desde Supabase.')
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:#f87171; padding:30px;">${safeErrMsg}</td></tr>`;
+        return;
+      }
+
       if (filtered.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:30px;">No se encontraron distribuidores con los filtros aplicados.</td></tr>`;
+        const emptyMsg = activeDistributors.length === 0
+          ? 'No hay distribuidores registrados en Supabase. Utilizá «Nuevo Distribuidor» para dar de alta el primero.'
+          : 'No se encontraron distribuidores con los filtros aplicados.';
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:var(--text-muted); padding:30px;">${emptyMsg}</td></tr>`;
         return;
       }
 
@@ -9161,6 +9133,10 @@
     }
 
     function openCreateDistributorModal() {
+      if (!distributorsSyncState.synced) {
+        alert('No hay sincronización válida con Supabase. Verificá la sesión y la conexión antes de crear un distribuidor.');
+        return;
+      }
       document.getElementById('distributor-modal-title').innerText = 'Nuevo Distribuidor';
       document.getElementById('distributor-form').reset();
       document.getElementById('form-distributor-id').value = '';
@@ -9174,6 +9150,10 @@
     }
 
     function openEditDistributorModal(id) {
+      if (!distributorsSyncState.synced) {
+        alert('No se puede editar un distribuidor sin una sincronización válida con Supabase.');
+        return;
+      }
       const d = distributorsList.find(x => x.id === id);
       if (!d) return;
       document.getElementById('distributor-modal-title').innerText = 'Editar Distribuidor';
@@ -9212,6 +9192,11 @@
 
     async function handleSaveDistributor(e) {
       e.preventDefault();
+      if (!distributorsSyncState.synced) {
+        alert('No hay sincronización válida con Supabase. No se guardaron cambios.');
+        return { ok: false, reason: 'not_synced' };
+      }
+
       const id = document.getElementById('form-distributor-id').value;
       const data = {
         name: document.getElementById('form-distributor-name').value.trim(),
@@ -9229,40 +9214,71 @@
       };
 
       let saveId = id;
+      let syncRes;
       if (id) {
-        distributorsList = distributorsList.map(d => d.id === id ? { ...d, ...data } : d);
-        await syncDistributorToSupabase(id, data, 'PATCH');
+        syncRes = await syncDistributorToSupabase(id, data, 'PATCH');
       } else {
         saveId = 'dist-' + Date.now();
         const newDist = { id: saveId, ...data, deleted: false };
-        distributorsList.push(newDist);
-        await syncDistributorToSupabase(saveId, newDist, 'POST');
+        syncRes = await syncDistributorToSupabase(saveId, newDist, 'POST');
       }
 
-      saveDistributorsToStorage();
+      if (!syncRes || !syncRes.ok) {
+        alert('❌ No se pudo guardar el distribuidor en Supabase: ' + (syncRes?.error || 'Error de conexión o permisos.'));
+        return syncRes || { ok: false };
+      }
+
+      const refreshRes = await fetchDistributorsFromSupabase();
+      if (!refreshRes.synced) {
+        if (id) {
+          distributorsList = distributorsList.map(d => d.id === id ? { ...d, ...data } : d);
+        } else {
+          distributorsList.push({ id: saveId, ...data, deleted: false });
+        }
+      }
+
       populateDistributorCityOptions();
       renderDistributors();
       refreshDistributorSelects();
+      if (typeof populateFinanceDistributorFilter === 'function') {
+        populateFinanceDistributorFilter();
+      }
       closeDistributorModal();
+      return { ok: true, id: saveId };
     }
 
     async function confirmDeleteDistributor(id) {
+      if (!distributorsSyncState.synced) {
+        alert('No se puede eliminar un distribuidor sin una sincronización válida con Supabase.');
+        return { ok: false, reason: 'not_synced' };
+      }
       const d = distributorsList.find(x => x.id === id);
-      if (!d) return;
-      if (!confirm(`¿Eliminar al distribuidor "${d.name}"?`)) return;
+      if (!d) return { ok: false, reason: 'not_found' };
+      if (!confirm(`¿Eliminar al distribuidor "${d.name}"?`)) return { ok: false, reason: 'cancelled' };
 
-      distributorsList = distributorsList.map(x => x.id === id ? { ...x, deleted: true } : x);
-      saveDistributorsToStorage();
+      const syncRes = await syncDistributorToSupabase(id, { deleted: true }, 'PATCH');
+      if (!syncRes || !syncRes.ok) {
+        alert('❌ No se pudo eliminar el distribuidor en Supabase: ' + (syncRes?.error || 'Error de conexión o permisos.'));
+        return syncRes || { ok: false };
+      }
+
+      const refreshRes = await fetchDistributorsFromSupabase();
+      if (!refreshRes.synced) {
+        distributorsList = distributorsList.map(x => x.id === id ? { ...x, deleted: true } : x);
+      }
+
       populateDistributorCityOptions();
       renderDistributors();
       refreshDistributorSelects();
-      await syncDistributorToSupabase(id, { deleted: true }, 'PATCH');
+      if (typeof populateFinanceDistributorFilter === 'function') {
+        populateFinanceDistributorFilter();
+      }
+      return { ok: true };
     }
 
     function saveDistributorsToStorage() {
-      try {
-        localStorage.setItem('kioscoprox_distributors_cache', JSON.stringify(distributorsList));
-      } catch(e) {}
+      // Deshabilitado: Supabase es la única fuente de verdad de distribuidores.
+      return false;
     }
 
     function exportDistributorsJSON() {
@@ -9277,47 +9293,52 @@
     }
 
     async function syncDistributorToSupabase(id, data, method = 'POST') {
-      const { baseUrl, supabaseKey } = getSupabaseConfig();
-      const token = await getValidAdminToken();
+      const { supabaseUrl, supabaseKey, baseUrl } = getSupabaseConfig();
+      const hasValidConfig = Boolean(
+        supabaseUrl && supabaseKey &&
+        !String(supabaseKey).includes('...') &&
+        !String(supabaseKey).includes('EXAMPLE')
+      );
+      if (!hasValidConfig) {
+        return { ok: false, reason: 'no_config', error: 'Configuración de Supabase no disponible o incompleta.' };
+      }
 
-      if (!baseUrl || !supabaseKey || supabaseKey.includes('...')) {
-        console.warn('No credentials to sync distributor to Supabase. Saved locally.');
-        return;
+      const token = await getValidAdminToken();
+      if (!token) {
+        return { ok: false, reason: 'no_auth', error: 'Sesión administrativa no disponible. Iniciá sesión nuevamente.' };
       }
 
       try {
-        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
-        const filterParam = isUuid ? `id=eq.${id}` : `name=eq.${encodeURIComponent(data.name || '')}`;
+        const filterParam = `id=eq.${encodeURIComponent(id)}`;
         const endpoint = method === 'PATCH'
           ? (baseUrl.includes('/rest/v1') ? `${baseUrl}/distributors?${filterParam}` : `${baseUrl}/rest/v1/distributors?${filterParam}`)
           : (baseUrl.includes('/rest/v1') ? `${baseUrl}/distributors` : `${baseUrl}/rest/v1/distributors`);
 
-        const payload = {
-          name: data.name,
-          legal_name: data.legalName || null,
-          cuit: data.cuit || null,
-          contact_name: data.contactName || null,
-          record_type: data.recordType || 'contracted',
-          commercial_start_date: data.commercialStartDate || null,
-          whatsapp_number: data.whatsappNumber,
-          category: data.category,
-          min_purchase: data.minPurchase,
-          conditions: data.conditions,
-          deleted: data.deleted || false
-        };
-        if (data.provinceCode) payload.province_code = data.provinceCode;
-        if (data.city) payload.city = data.city;
-        // Use an id if it's POST and not a uuid (or if uuid is expected by DB)
-        // Usually POST can provide an id if it's a string pk, but let's try pushing it safely.
+        const payload = {};
+        if (data.name !== undefined) payload.name = data.name;
+        if (data.legalName !== undefined) payload.legal_name = data.legalName || null;
+        if (data.cuit !== undefined) payload.cuit = data.cuit || null;
+        if (data.contactName !== undefined) payload.contact_name = data.contactName || null;
+        if (data.recordType !== undefined) payload.record_type = data.recordType || 'contracted';
+        if (data.commercialStartDate !== undefined) payload.commercial_start_date = data.commercialStartDate || null;
+        if (data.whatsappNumber !== undefined) payload.whatsapp_number = data.whatsappNumber;
+        if (data.category !== undefined) payload.category = data.category;
+        if (data.minPurchase !== undefined) payload.min_purchase = data.minPurchase;
+        if (data.conditions !== undefined) payload.conditions = data.conditions;
+        if (data.provinceCode !== undefined) payload.province_code = data.provinceCode || 'ALL';
+        if (data.city !== undefined) payload.city = data.city || null;
+        if (data.deleted !== undefined) payload.deleted = Boolean(data.deleted);
+
         if (method === 'POST') {
           payload.id = id;
+          if (payload.deleted === undefined) payload.deleted = false;
         }
 
         const res = await fetch(endpoint, {
           method,
           headers: {
             'apikey': supabaseKey,
-            'Authorization': `Bearer ${token || (typeof authSession !== 'undefined' && authSession ? authSession.access_token : supabaseKey)}`,
+            'Authorization': `Bearer ${token}`,
             'Content-Type': 'application/json',
             'Prefer': 'return=minimal'
           },
@@ -9326,52 +9347,144 @@
 
         if (res.ok || res.status === 201 || res.status === 204) {
           console.log('✅ Distribuidor sincronizado en Supabase.');
+          return { ok: true, status: res.status };
         } else {
-          console.warn('Supabase no aceptó el distribuidor (puede que la tabla no exista). Guardado localmente.');
+          const errText = await res.text().catch(() => '');
+          console.warn('Supabase rechazó la operación de distribuidor:', res.status, errText);
+          return { ok: false, reason: (res.status === 401 || res.status === 403) ? 'no_auth' : 'http_error', status: res.status, error: errText || `HTTP ${res.status}` };
         }
       } catch (err) {
         console.warn('Error syncing distributor:', err);
+        return { ok: false, reason: 'network_error', error: err?.message || 'Error de red' };
       }
     }
 
     async function fetchDistributorsFromSupabase() {
       const { supabaseUrl, supabaseKey, baseUrl } = getSupabaseConfig();
-      if (!supabaseUrl || !supabaseKey) return;
+      const hasValidConfig = Boolean(
+        supabaseUrl && supabaseKey &&
+        !String(supabaseKey).includes('...') &&
+        !String(supabaseKey).includes('EXAMPLE')
+      );
+
+      if (!hasValidConfig) {
+        distributorsList = [];
+        distributorsSyncState = {
+          status: 'no_config',
+          synced: false,
+          message: 'Configuración de Supabase no disponible o incompleta. Revisá la pestaña Configuración API.',
+          httpStatus: null,
+          lastSyncedAt: null
+        };
+        return distributorsSyncState;
+      }
+
+      const token = await getValidAdminToken();
+      if (!token) {
+        distributorsList = [];
+        distributorsSyncState = {
+          status: 'no_auth',
+          synced: false,
+          message: 'Iniciá sesión como administrador para consultar los distribuidores en Supabase.',
+          httpStatus: null,
+          lastSyncedAt: null
+        };
+        return distributorsSyncState;
+      }
 
       try {
-        const endpoint = baseUrl.includes('/rest/v1') 
+        const endpoint = baseUrl.includes('/rest/v1')
           ? `${baseUrl}/distributors?select=*`
           : `${baseUrl}/rest/v1/distributors?select=*`;
 
-        const token = await getValidAdminToken();
         const res = await fetch(endpoint, {
-          headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${token || (typeof authSession !== 'undefined' && authSession ? authSession.access_token : supabaseKey)}` }
+          headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${token}` }
         });
 
-        if (res.ok) {
-          const raw = await res.json();
-          if (Array.isArray(raw) && raw.length > 0) {
-            distributorsList = raw.map(d => ({
-              id: d.id,
-              name: d.name || d.title,
-              legalName: d.legal_name || null,
-              cuit: d.cuit || null,
-              contactName: d.contact_name || null,
-              recordType: d.record_type || 'contracted',
-              commercialStartDate: d.commercial_start_date ? String(d.commercial_start_date).slice(0, 10) : null,
-              whatsappNumber: d.whatsapp_number,
-              category: d.category,
-              minPurchase: d.min_purchase,
-              conditions: d.conditions,
-              notes: d.notes || null,
-              provinceCode: d.province_code || d.provinceCode || 'ALL',
-              city: d.city || null,
-              deleted: d.deleted || false
-            }));
-          }
+        if (!res.ok) {
+          distributorsList = [];
+          const isAuthErr = res.status === 401 || res.status === 403;
+          distributorsSyncState = {
+            status: isAuthErr ? 'no_auth' : 'http_error',
+            synced: false,
+            message: isAuthErr
+              ? `Sesión administrativa inválida o sin permisos para leer distribuidores (HTTP ${res.status}).`
+              : `Error al consultar distribuidores en Supabase (HTTP ${res.status}).`,
+            httpStatus: res.status,
+            lastSyncedAt: null
+          };
+          return distributorsSyncState;
         }
+
+        let raw;
+        try {
+          raw = await res.json();
+        } catch (parseErr) {
+          distributorsList = [];
+          distributorsSyncState = {
+            status: 'invalid_response',
+            synced: false,
+            message: 'Respuesta inválida (JSON malformado) recibida desde Supabase al consultar distribuidores.',
+            httpStatus: res.status,
+            lastSyncedAt: null
+          };
+          return distributorsSyncState;
+        }
+
+        if (!Array.isArray(raw)) {
+          distributorsList = [];
+          distributorsSyncState = {
+            status: 'invalid_response',
+            synced: false,
+            message: 'Respuesta inválida (formato inesperado) recibida desde Supabase al consultar distribuidores.',
+            httpStatus: res.status,
+            lastSyncedAt: null
+          };
+          return distributorsSyncState;
+        }
+
+        distributorsList = raw.map(d => ({
+          id: d.id,
+          name: d.name || d.title,
+          legalName: d.legal_name || null,
+          cuit: d.cuit || null,
+          contactName: d.contact_name || null,
+          recordType: d.record_type || 'contracted',
+          commercialStartDate: d.commercial_start_date ? String(d.commercial_start_date).slice(0, 10) : null,
+          whatsappNumber: d.whatsapp_number,
+          category: d.category,
+          minPurchase: d.min_purchase,
+          conditions: d.conditions,
+          notes: d.notes || null,
+          provinceCode: d.province_code || d.provinceCode || 'ALL',
+          city: d.city || null,
+          deleted: Boolean(d.deleted)
+        }));
+
+        // Limpieza selectiva del caché legacy tras sincronización exitosa con Supabase
+        try {
+          localStorage.removeItem('kioscoprox_distributors_cache');
+        } catch (e) {}
+
+        distributorsSyncState = {
+          status: distributorsList.length > 0 ? 'ok_records' : 'ok_empty',
+          synced: true,
+          message: '',
+          httpStatus: res.status,
+          lastSyncedAt: new Date().toISOString()
+        };
+        return distributorsSyncState;
       } catch (err) {
-        console.warn('Error fetching distributors from Supabase (tabla posiblemente inexistente):', err);
+        console.warn('Error fetching distributors from Supabase:', err);
+        distributorsList = [];
+        distributorsSyncState = {
+          status: 'network_error',
+          synced: false,
+          message: 'Error de conexión con Supabase al cargar distribuidores. Verificá Internet y reintentá.',
+          httpStatus: null,
+          lastSyncedAt: null
+        };
+        return distributorsSyncState;
       }
     }
 
@@ -11886,220 +11999,55 @@
       }
     }
 
-// I. Importación Controlada del Catálogo de Referencia
+// I. Importación del Catálogo de Referencia (DESHABILITADA EN PRODUCCIÓN COMERCIAL)
     let catalogReferenceItems = [];
 
     async function openImportCatalogModal() {
-      try {
-        const res = await fetch('../public/b2b_distributors.json');
-        if (res.ok) {
-          catalogReferenceItems = await res.json();
-        } else {
-          catalogReferenceItems = fallbackDistributors;
-        }
-      } catch(e) {
-        catalogReferenceItems = fallbackDistributors;
-      }
-
-      const listContainer = document.getElementById('import-catalog-items-list');
-      listContainer.innerHTML = catalogReferenceItems.map((item, idx) => `
-        <label style="display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; background: rgba(30, 41, 59, 0.6); border: 1px solid var(--border); border-radius: 6px; font-size: 12.5px; cursor: pointer;">
-          <div style="display: flex; align-items: center; gap: 10px;">
-            <input type="checkbox" class="import-catalog-check" data-idx="${idx}" checked>
-            <div>
-              <strong style="color: #ffffff;">${item.name}</strong>
-              <div style="font-size: 11px; color: #94a3b8;">${item.category || 'General'} • ${item.city || 'Nacional'}</div>
-            </div>
-          </div>
-          <span class="badge" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8; font-size: 10.5px;">📦 Catálogo / Referencia</span>
-        </label>
-      `).join('');
-
-      document.getElementById('import-catalog-modal').classList.remove('hidden');
+      console.warn('[BLOCKED] La importación de catálogo ficticio está deshabilitada en producción.');
+      return { blocked: true, reason: 'catalog_import_disabled' };
     }
 
     function closeImportCatalogModal() {
-      document.getElementById('import-catalog-modal').classList.add('hidden');
+      return false;
     }
 
-    function toggleSelectAllCatalog(checked) {
-      document.querySelectorAll('.import-catalog-check').forEach(ch => ch.checked = checked);
+    function toggleSelectAllCatalog() {
+      return false;
     }
 
     async function executeControlledCatalogImport() {
-      const selected = [];
-      document.querySelectorAll('.import-catalog-check:checked').forEach(ch => {
-        const idx = parseInt(ch.getAttribute('data-idx'));
-        if (catalogReferenceItems[idx]) selected.push(catalogReferenceItems[idx]);
-      });
-
-      if (selected.length === 0) {
-        alert('Seleccione al menos un distribuidor para importar.');
-        return;
-      }
-
-      const token = await getValidAdminToken();
-      if (!token) {
-        alert('Debe iniciar sesión como administrador.');
-        return;
-      }
-
-      const { baseUrl, supabaseKey } = getSupabaseConfig();
-
-      let imported = 0;
-      for (const item of selected) {
-        const payload = {
-          id: item.id,
-          name: item.name,
-          whatsapp_number: item.whatsappNumber,
-          category: item.category || 'General',
-          min_purchase: item.minPurchase || 0,
-          conditions: item.conditions || null,
-          province_code: item.provinceCode || 'ALL',
-          city: item.city || null,
-          record_type: 'catalog_example', // Requisito 1: Etiquetado explícito como catálogo
-          status: 'active',
-          commercial_start_date: null,
-          deleted: false
-        };
-
-        try {
-          const res = await fetch(baseUrl + '/rest/v1/distributors', {
-            method: 'POST',
-            headers: {
-              'apikey': supabaseKey,
-              'Authorization': 'Bearer ' + token,
-              'Content-Type': 'application/json',
-              'Prefer': 'resolution=ignore-duplicates'
-            },
-            body: JSON.stringify(payload)
-          });
-          if (res.ok || res.status === 201) imported++;
-        } catch(e) {}
-      }
-
-      alert('✅ Importación finalizada: ' + imported + ' distribuidores agregados al catálogo de referencia en Supabase.');
-      closeImportCatalogModal();
-      await fetchDistributorsFromSupabase();
-      renderDistributors();
+      console.warn('[BLOCKED] executeControlledCatalogImport está deshabilitada en producción.');
+      return { blocked: true, reason: 'catalog_import_disabled', imported: 0 };
     }
 
-    // J. Detección y Revisión de LocalStorage
+    // J. Migración Legacy de LocalStorage (DESHABILITADA EN PRODUCCIÓN COMERCIAL)
     function checkLocalStorageDistributorsBanner() {
-      const banner = document.getElementById('distributors-local-cache-banner');
-      if (!banner) return;
-      try {
-        const raw = localStorage.getItem('kioscoprox_distributors_cache');
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            banner.style.display = 'flex';
-            return;
-          }
-        }
-      } catch(e) {}
-      banner.style.display = 'none';
+      return false;
     }
 
     function dismissLocalCacheBanner() {
-      const banner = document.getElementById('distributors-local-cache-banner');
-      if (banner) banner.style.display = 'none';
+      return false;
     }
 
     function openReviewLocalStorageModal() {
-      let cached = [];
-      try {
-        cached = JSON.parse(localStorage.getItem('kioscoprox_distributors_cache') || '[]');
-      } catch(e) {}
-
-      const listContainer = document.getElementById('review-local-items-list');
-      listContainer.innerHTML = cached.map((d, idx) => `
-        <label style="display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; background: rgba(30, 41, 59, 0.6); border: 1px solid var(--border); border-radius: 6px; font-size: 12.5px; cursor: pointer;">
-          <div style="display: flex; align-items: center; gap: 10px;">
-            <input type="checkbox" class="local-import-check" data-idx="${idx}" checked>
-            <div>
-              <strong style="color: #ffffff;">${d.name}</strong>
-              <div style="font-size: 11px; color: #94a3b8;">WhatsApp: ${d.whatsappNumber || '-'} • ${d.city || 'Nacional'}</div>
-            </div>
-          </div>
-          <span class="badge" style="background: rgba(245, 158, 11, 0.15); color: #f59e0b; font-size: 10.5px;">Caché Local</span>
-        </label>
-      `).join('');
-
-      document.getElementById('review-local-distributors-modal').classList.remove('hidden');
+      console.warn('[BLOCKED] La revisión/migración legacy de distribuidores locales está deshabilitada.');
+      return { blocked: true, reason: 'local_migration_disabled' };
     }
 
     function closeReviewLocalModal() {
-      document.getElementById('review-local-distributors-modal').classList.add('hidden');
+      return false;
     }
 
     function clearLocalStorageDistributors() {
-      if (confirm('¿Descartar los distribuidores guardados en la memoria local de este navegador?')) {
+      try {
         localStorage.removeItem('kioscoprox_distributors_cache');
-        closeReviewLocalModal();
-        dismissLocalCacheBanner();
-        alert('Caché local eliminada.');
-      }
+      } catch(e) {}
+      return true;
     }
 
     async function executeControlledLocalImport() {
-      let cached = [];
-      try {
-        cached = JSON.parse(localStorage.getItem('kioscoprox_distributors_cache') || '[]');
-      } catch(e) {}
-
-      const selected = [];
-      document.querySelectorAll('.local-import-check:checked').forEach(ch => {
-        const idx = parseInt(ch.getAttribute('data-idx'));
-        if (cached[idx]) selected.push(cached[idx]);
-      });
-
-      if (selected.length === 0) {
-        alert('Seleccione al menos un distribuidor para migrar.');
-        return;
-      }
-
-      const token = await getValidAdminToken();
-      if (!token) return;
-
-      const { baseUrl, supabaseKey } = getSupabaseConfig();
-
-      let migrated = 0;
-      for (const item of selected) {
-        const payload = {
-          name: item.name,
-          whatsapp_number: item.whatsappNumber,
-          category: item.category || 'General',
-          min_purchase: item.minPurchase || 0,
-          conditions: item.conditions || null,
-          province_code: item.provinceCode || 'ALL',
-          city: item.city || null,
-          record_type: 'contracted',
-          status: 'active',
-          deleted: false
-        };
-
-        try {
-          const res = await fetch(baseUrl + '/rest/v1/distributors', {
-            method: 'POST',
-            headers: {
-              'apikey': supabaseKey,
-              'Authorization': 'Bearer ' + token,
-              'Content-Type': 'application/json',
-              'Prefer': 'resolution=ignore-duplicates'
-            },
-            body: JSON.stringify(payload)
-          });
-          if (res.ok || res.status === 201) migrated++;
-        } catch(e) {}
-      }
-
-      alert('✅ Migración completada: ' + migrated + ' distribuidores guardados en Supabase.');
-      localStorage.removeItem('kioscoprox_distributors_cache');
-      closeReviewLocalModal();
-      dismissLocalCacheBanner();
-      await fetchDistributorsFromSupabase();
-      renderDistributors();
+      console.warn('[BLOCKED] executeControlledLocalImport está deshabilitada en producción.');
+      return { blocked: true, reason: 'local_migration_disabled', migrated: 0 };
     }
 
 
@@ -13278,59 +13226,7 @@
     </div>
   </div>
 
-  <!-- MODAL: IMPORTACIÓN CONTROLADA DEL CATÁLOGO DE REFERENCIA -->
-  <div id="import-catalog-modal" class="modal-overlay hidden">
-    <div class="modal" style="max-width: 620px;">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-        <h3 style="font-size: 18px; font-weight: 800;">Catálogo Base de Referencia</h3>
-        <button class="btn btn-outline" style="padding: 6px;" onclick="closeImportCatalogModal()"><i data-lucide="x"></i></button>
-      </div>
-
-      <div style="padding: 12px 16px; background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 8px; margin-bottom: 16px; font-size: 12.5px; color: #cbd5e1;">
-        ℹ️ Estos 9 distribuidores corresponden al catálogo inicial de ejemplo. Se registrarán explícitamente con la etiqueta <strong style="color: #38bdf8;">Catálogo / Referencia</strong> para distinguirlos con claridad de clientes comerciales contratados.
-      </div>
-
-      <div id="import-catalog-items-list" style="max-height: 280px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px;">
-        <!-- Lista de checkboxes -->
-      </div>
-
-      <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border); padding-top: 16px;">
-        <label style="font-size: 12px; color: #94a3b8; display: flex; align-items: center; gap: 6px; cursor: pointer;">
-          <input type="checkbox" id="import-catalog-select-all" checked onchange="toggleSelectAllCatalog(this.checked)"> Seleccionar todos
-        </label>
-        <div style="display: flex; gap: 10px;">
-          <button class="btn btn-outline" onclick="closeImportCatalogModal()">Cancelar</button>
-          <button class="btn btn-primary" onclick="executeControlledCatalogImport()"><i data-lucide="upload-cloud"></i> Importar a Supabase</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL: REVISAR CACHÉ LOCAL DE DISTRIBUIDORES -->
-  <div id="review-local-distributors-modal" class="modal-overlay hidden">
-    <div class="modal" style="max-width: 620px;">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-        <h3 style="font-size: 18px; font-weight: 800;">Distribuidores en Almacenamiento Local</h3>
-        <button class="btn btn-outline" style="padding: 6px;" onclick="closeReviewLocalModal()"><i data-lucide="x"></i></button>
-      </div>
-
-      <div style="font-size: 12.5px; color: #cbd5e1; margin-bottom: 14px;">
-        Los siguientes registros se encuentran en el navegador actual. Puedes seleccionar cuáles deseas subir a la nube como mayoristas contratados o descartar la caché.
-      </div>
-
-      <div id="review-local-items-list" style="max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px;">
-        <!-- Lista de locales -->
-      </div>
-
-      <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border); padding-top: 16px;">
-        <button class="btn btn-outline" style="color: #ef4444;" onclick="clearLocalStorageDistributors()">Descartar Caché Local</button>
-        <div style="display: flex; gap: 10px;">
-          <button class="btn btn-outline" onclick="closeReviewLocalModal()">Cerrar</button>
-          <button class="btn btn-primary" onclick="executeControlledLocalImport()"><i data-lucide="upload-cloud"></i> Migrar Seleccionados</button>
-        </div>
-      </div>
-    </div>
-  </div>
+  <!-- Modales legacy de catálogo de ejemplo y migración local retirados en producción -->
 
   <!-- CONTENEDOR FLOTANTE GLOBAL PARA MENÚS "ACCIONES" (INMUNE A OVERFLOW) -->
   <div id="floating-action-menu" class="floating-action-menu hidden"></div>
