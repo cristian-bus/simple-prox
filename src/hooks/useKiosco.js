@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 
 // Llaves para localStorage
 const KEYS = {
@@ -17,8 +17,13 @@ const KEYS = {
 
 import { NICHES } from '../utils/mockData';
 import { generate5MonthsDemoData } from '../utils/demoDataGenerator';
-import { getInstallationId, isValidProLicense, saveCommerceProfile, getCommerceProfile } from '../services/installationService';
+import { getInstallationId, isValidProLicense, saveCommerceProfile, getCommerceProfile, getOfficialLocation, OFFICIAL_LOCATION_UPDATED_EVENT } from '../services/installationService';
 import { sanitizeQuantityForUnit } from '../utils/unitFormat';
+import {
+  roundMoney,
+  validateCashOutflow,
+  validatePurchaseCashOperation
+} from '../utils/cashBalanceValidator';
 
 export { isValidProLicense };
 
@@ -60,6 +65,12 @@ export const useKiosco = () => {
     return saved ? JSON.parse(saved) : { isOpen: false, efectivo: 0, openedAt: null };
   });
 
+  // Referencias sincrónicas para evitar que confirmaciones consecutivas o dobles clics lean saldos obsoletos
+  const cajaRef = useRef(caja);
+  cajaRef.current = caja;
+  const purchasesRef = useRef(purchases);
+  purchasesRef.current = purchases;
+
   const [shifts, setShifts] = useState(() => {
     const saved = localStorage.getItem(KEYS.SHIFTS);
     return saved ? JSON.parse(saved) : demoFallback.shifts;
@@ -89,12 +100,47 @@ export const useKiosco = () => {
     const saved = localStorage.getItem(KEYS.BUSINESS_CONFIG);
     let config = saved ? { ...defaults, ...JSON.parse(saved) } : defaults;
     
-    // Obtener y preservar de forma estricta el installationId (existente o nuevo seguro)
+    // Obtener y preservar de forma estricta el installationId y la última ubicación oficial conocida
     config.installationId = getInstallationId();
+    const officialLoc = getOfficialLocation();
+    if (officialLoc) {
+      config.provinceCode = officialLoc.provinceCode;
+      config.provinceName = officialLoc.provinceName;
+      config.cityCode = officialLoc.cityCode;
+      config.cityName = officialLoc.cityName;
+    }
     localStorage.setItem(KEYS.BUSINESS_CONFIG, JSON.stringify(config));
     
     return config;
   });
+
+  // Reflejar automáticamente actualizaciones administrativas de ubicación oficial sincronizadas desde Supabase
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleOfficialLocationUpdated = (evt) => {
+      const loc = evt?.detail || getOfficialLocation();
+      if (!loc || !loc.provinceCode) return;
+      setBusinessConfig(prev => {
+        if (
+          prev.provinceCode === loc.provinceCode &&
+          prev.provinceName === loc.provinceName &&
+          prev.cityCode === loc.cityCode &&
+          prev.cityName === loc.cityName
+        ) {
+          return prev;
+        }
+        return {
+          ...prev,
+          provinceCode: loc.provinceCode,
+          provinceName: loc.provinceName,
+          cityCode: loc.cityCode,
+          cityName: loc.cityName
+        };
+      });
+    };
+    window.addEventListener(OFFICIAL_LOCATION_UPDATED_EVENT, handleOfficialLocationUpdated);
+    return () => window.removeEventListener(OFFICIAL_LOCATION_UPDATED_EVENT, handleOfficialLocationUpdated);
+  }, []);
 
   const [reservations, setReservations] = useState(() => {
     const saved = localStorage.getItem(KEYS.RESERVATIONS);
@@ -132,10 +178,13 @@ export const useKiosco = () => {
 
     // Garantizar que toda instalación nueva comience con cero transacciones ficticias
     setSales([]);
+    purchasesRef.current = [];
     setPurchases([]);
     setShifts([]);
     setReservations([]);
-    setCaja({ isOpen: false, efectivo: 0, openedAt: null, movimientos: [] });
+    const closedCaja = { isOpen: false, efectivo: 0, openedAt: null, movimientos: [] };
+    cajaRef.current = closedCaja;
+    setCaja(closedCaja);
 
     // Caja permanece cerrada por defecto al instalar
   }, []);
@@ -228,10 +277,13 @@ export const useKiosco = () => {
     setProducts([]);
     setClients([]);
     setSuppliers([]);
+    purchasesRef.current = [];
     setPurchases([]);
     setSales([]);
     setShifts([]);
-    setCaja({ isOpen: false, initialAmount: 0, currentAmount: 0, startTime: null, movements: [] });
+    const resetCaja = { isOpen: false, efectivo: 0, initialAmount: 0, currentAmount: 0, startTime: null, openedAt: null, movimientos: [], movements: [] };
+    cajaRef.current = resetCaja;
+    setCaja(resetCaja);
   }, []);
 
   const loadDemoData = useCallback((demoData) => {
@@ -332,7 +384,9 @@ export const useKiosco = () => {
 
     // Actualizar efectivo en caja si es efectivo
     if (saleData.method === 'Efectivo') {
-      setCaja(prev => ({ ...prev, efectivo: prev.efectivo + saleData.total }));
+      const nextCash = roundMoney((Number(cajaRef.current?.efectivo) || 0) + (Number(saleData.total) || 0));
+      cajaRef.current = { ...cajaRef.current, efectivo: nextCash };
+      setCaja(prev => ({ ...prev, efectivo: roundMoney((Number(prev.efectivo) || 0) + (Number(saleData.total) || 0)) }));
     }
 
     // Actualizar deuda si el método es Fiado
@@ -347,10 +401,24 @@ export const useKiosco = () => {
 
 
   const addPurchase = useCallback((purchaseData) => {
-    // Si el método de pago es Efectivo y la caja está cerrada, bloquear operación
-    if (purchaseData.method === 'Efectivo' && !caja.isOpen) {
-      console.warn('Operación bloqueada: No se puede registrar compra en efectivo con la caja cerrada.');
-      return { success: false, reason: 'CAJA_CLOSED', message: 'Para registrar esta operación en efectivo primero debés abrir la caja. La compra no fue guardada.' };
+    const currentCaja = cajaRef.current;
+    const cashCheck = validatePurchaseCashOperation({
+      caja: currentCaja,
+      purchaseData
+    });
+
+    // Validación definitiva ANTES de modificar compras, stock, costos o caja
+    if (!cashCheck.allowed) {
+      console.warn(`Operación de compra bloqueada (${cashCheck.reason}):`, cashCheck.message);
+      return {
+        success: false,
+        reason: cashCheck.reason,
+        title: cashCheck.title,
+        message: cashCheck.message,
+        availableCash: cashCheck.availableCash,
+        requiredCash: cashCheck.requiredCash,
+        missingCash: cashCheck.missingCash
+      };
     }
 
     const nowIso = new Date().toISOString();
@@ -362,8 +430,12 @@ export const useKiosco = () => {
       creatorId: purchaseData.creatorId || null,
       creatorName: purchaseData.creatorName || null,
       remitoNumber: (purchaseData.remitoNumber || '').trim() || null,
+      cajaOpenedTimestamp: (cashCheck.affectsCash && currentCaja?.isOpen)
+        ? (currentCaja.openedTimestamp ?? null)
+        : null,
       edits: []
     };
+    purchasesRef.current = [...(purchasesRef.current || []), newPurchase];
     setPurchases(prev => [...prev, newPurchase]);
 
     // Actualizar stock, costo y precio final de productos (manteniendo el margen)
@@ -428,17 +500,43 @@ export const useKiosco = () => {
       });
     });
 
-    // Restar efectivo de caja si es efectivo
-    if (purchaseData.method === 'Efectivo') {
-      setCaja(prev => ({ ...prev, efectivo: prev.efectivo - purchaseData.total }));
+    // Restar efectivo de caja si corresponde (actualizando referencia sincrónica antes de futuros clics)
+    if (cashCheck.affectsCash) {
+      const nextCash = roundMoney((Number(cajaRef.current?.efectivo) || 0) + cashCheck.netCashDelta);
+      cajaRef.current = { ...cajaRef.current, efectivo: nextCash };
+      setCaja(prev => ({
+        ...prev,
+        efectivo: roundMoney((Number(prev.efectivo) || 0) + cashCheck.netCashDelta)
+      }));
     }
-    return { success: true };
-  }, [caja.isOpen]);
+    return { success: true, purchase: newPurchase };
+  }, []);
 
 
   const updatePurchase = useCallback((id, newData, modifierInfo = 'Sistema') => {
-    const oldPurchase = purchases.find(p => p.id === id);
-    if (!oldPurchase) return;
+    const oldPurchase = (purchasesRef.current || []).find(p => p.id === id);
+    if (!oldPurchase) return { success: false, reason: 'NOT_FOUND', message: 'Compra no encontrada.' };
+
+    const currentCaja = cajaRef.current;
+    const cashCheck = validatePurchaseCashOperation({
+      caja: currentCaja,
+      purchaseData: newData,
+      oldPurchase
+    });
+
+    // Validación definitiva ANTES de modificar compras, stock, costos o caja
+    if (!cashCheck.allowed) {
+      console.warn(`Edición de compra bloqueada (${cashCheck.reason}):`, cashCheck.message);
+      return {
+        success: false,
+        reason: cashCheck.reason,
+        title: cashCheck.title,
+        message: cashCheck.message,
+        availableCash: cashCheck.availableCash,
+        requiredCash: cashCheck.requiredCash,
+        missingCash: cashCheck.missingCash
+      };
+    }
 
     const modifierId = (typeof modifierInfo === 'object' && modifierInfo !== null) ? modifierInfo.id : null;
     const modifierName = (typeof modifierInfo === 'object' && modifierInfo !== null) ? (modifierInfo.name || 'Sistema') : (modifierInfo || 'Sistema');
@@ -497,17 +595,7 @@ export const useKiosco = () => {
       });
     }
 
-    // Determinar si la edición requiere un movimiento neto de efectivo en caja
-    const oldCash = oldPurchase.method === 'Efectivo' ? Number(oldPurchase.total) || 0 : 0;
-    const newCash = newData.method === 'Efectivo' ? Number(newData.total) || 0 : 0;
-    const netCashChange = newCash - oldCash;
-    const requiresCashMovement = netCashChange !== 0;
-
-    // Si requiere movimiento de efectivo y la caja está cerrada, bloquear operación antes de cualquier mutación
-    if (requiresCashMovement && !caja.isOpen) {
-      console.warn('Operación bloqueada: No se puede modificar una compra que afecte el efectivo con la caja cerrada.');
-      return { success: false, reason: 'CAJA_CLOSED', message: 'Para registrar esta operación en efectivo primero debés abrir la caja. La compra no fue guardada.' };
-    }
+    const requiresCashMovement = cashCheck.affectsCash && cashCheck.netCashDelta !== 0;
 
     // 5. Comparación detallada de ítems / productos por ID estable
     const oldItemsMap = new Map();
@@ -595,6 +683,11 @@ export const useKiosco = () => {
       details: changeDetails
     };
 
+    const nextCajaOpenedTs =
+      oldPurchase.cajaOpenedTimestamp !== undefined && oldPurchase.cajaOpenedTimestamp !== null
+        ? oldPurchase.cajaOpenedTimestamp
+        : (requiresCashMovement && currentCaja?.isOpen ? (currentCaja.openedTimestamp ?? null) : null);
+
     const updatedPurchase = {
       ...newData,
       id: oldPurchase.id,
@@ -603,10 +696,12 @@ export const useKiosco = () => {
       creatorId: oldPurchase.creatorId !== undefined ? oldPurchase.creatorId : null,
       creatorName: oldPurchase.creatorName !== undefined ? oldPurchase.creatorName : null,
       remitoNumber: (newData.remitoNumber || '').trim() || null,
+      cajaOpenedTimestamp: nextCajaOpenedTs,
       isEdited: true,
       edits: [...(oldPurchase.edits || []), editLog]
     };
 
+    purchasesRef.current = (purchasesRef.current || []).map(p => p.id === id ? updatedPurchase : p);
     setPurchases(prev => prev.map(p => p.id === id ? updatedPurchase : p));
 
     // Determinar si los ítems realmente cambiaron para no alterar stock ni costos innecesariamente
@@ -682,18 +777,18 @@ export const useKiosco = () => {
       });
     }
 
-    // Consolidar rollback y aplicar caja SOLO si requiere movimiento de efectivo
+    // Consolidar ajuste de caja SOLO si pertenece a un movimiento válido del turno actual
     if (requiresCashMovement) {
-      setCaja(prev => {
-        let nuevoEfectivo = prev.efectivo;
-        if (oldPurchase.method === 'Efectivo') nuevoEfectivo += oldPurchase.total;
-        if (updatedPurchase.method === 'Efectivo') nuevoEfectivo -= updatedPurchase.total;
-        return { ...prev, efectivo: nuevoEfectivo };
-      });
+      const nextCash = roundMoney((Number(cajaRef.current?.efectivo) || 0) + cashCheck.netCashDelta);
+      cajaRef.current = { ...cajaRef.current, efectivo: nextCash };
+      setCaja(prev => ({
+        ...prev,
+        efectivo: roundMoney((Number(prev.efectivo) || 0) + cashCheck.netCashDelta)
+      }));
     }
 
-    return { success: true };
-  }, [purchases, caja.isOpen]);
+    return { success: true, purchase: updatedPurchase };
+  }, []);
 
   const addClient = useCallback((client) => {
     const newClient = { ...client, id: Date.now(), deuda: 0, createdAt: new Date().toISOString() };
@@ -786,26 +881,39 @@ export const useKiosco = () => {
 
 
   const payDebt = useCallback((clientId, amount, clientName = 'Desconocido', method = 'Efectivo', userName = 'Sistema') => {
-    setClients(prev => prev.map(c => c.id === clientId ? { ...c, deuda: Math.max(0, (c.deuda || 0) - amount) } : c));
+    const parsedAmount = roundMoney(Number(amount) || 0);
+    setClients(prev => prev.map(c => c.id === clientId ? { ...c, deuda: Math.max(0, roundMoney((Number(c.deuda) || 0) - parsedAmount)) } : c));
+
+    const currentCaja = cajaRef.current;
+    if (!currentCaja || !currentCaja.isOpen) return;
+
+    const newMovement = {
+      id: Date.now(),
+      type: 'deposit',
+      amount: parsedAmount,
+      motivo: `Cobro de deuda - Cliente: ${clientName} (${method})`,
+      user: userName,
+      date: new Date().toISOString()
+    };
+
+    const nextEfectivo = method === 'Efectivo'
+      ? roundMoney((Number(currentCaja.efectivo) || 0) + parsedAmount)
+      : roundMoney(Number(currentCaja.efectivo) || 0);
+
+    // Sincronizar cajaRef antes de setCaja (sin efectos secundarios dentro del updater funcional de React)
+    cajaRef.current = {
+      ...currentCaja,
+      efectivo: nextEfectivo,
+      movimientos: [...(currentCaja.movimientos || []), newMovement]
+    };
+
     setCaja(prev => {
       if (!prev.isOpen) return prev;
-      const newMovement = {
-        id: Date.now(),
-        type: 'deposit',
-        amount: amount,
-        motivo: `Cobro de deuda - Cliente: ${clientName} (${method})`,
-        user: userName,
-        date: new Date().toISOString()
-      };
-      
-      let nuevoEfectivo = prev.efectivo;
-      if (method === 'Efectivo') {
-        nuevoEfectivo += amount;
-      }
-      
-      return { 
-        ...prev, 
-        efectivo: nuevoEfectivo,
+      return {
+        ...prev,
+        efectivo: method === 'Efectivo'
+          ? roundMoney((Number(prev.efectivo) || 0) + parsedAmount)
+          : roundMoney(Number(prev.efectivo) || 0),
         movimientos: [...(prev.movimientos || []), newMovement]
       };
     });
@@ -829,7 +937,107 @@ export const useKiosco = () => {
 
 
   const updateCaja = useCallback((data) => {
-    setCaja(prev => ({ ...prev, ...data }));
+    const nextCaja = { ...cajaRef.current, ...data };
+    if (data && data.efectivo !== undefined) {
+      nextCaja.efectivo = roundMoney(data.efectivo);
+    }
+    cajaRef.current = nextCaja;
+    setCaja(prev => ({
+      ...prev,
+      ...data,
+      ...(data && data.efectivo !== undefined ? { efectivo: roundMoney(data.efectivo) } : {})
+    }));
+  }, []);
+
+  /**
+   * Registra un ingreso o retiro manual de efectivo (gastos, pagos a proveedores, retiros)
+   * validando estrictamente que los egresos no generen saldo negativo ni movimientos huérfanos.
+   */
+  const registerCashMovement = useCallback(({ type, amount, motivo = 'Sin motivo', user = 'Sistema' }) => {
+    const parsedAmount = roundMoney(Number(amount));
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+      return { success: false, reason: 'INVALID_AMOUNT', message: 'Ingresá un monto válido mayor a cero.' };
+    }
+
+    const currentCaja = cajaRef.current;
+    if (!currentCaja || !currentCaja.isOpen) {
+      return {
+        success: false,
+        reason: 'CAJA_CLOSED',
+        title: 'Caja Cerrada',
+        message: 'Para registrar movimientos de efectivo primero debés abrir la caja.'
+      };
+    }
+
+    if (type === 'withdraw') {
+      const cashCheck = validateCashOutflow({
+        caja: currentCaja,
+        requiredCash: parsedAmount,
+        closedMessage: 'Para retirar efectivo primero debés abrir la caja.'
+      });
+
+      if (!cashCheck.allowed) {
+        return {
+          success: false,
+          reason: cashCheck.reason,
+          title: cashCheck.title,
+          message: cashCheck.message,
+          availableCash: cashCheck.availableCash,
+          requiredCash: cashCheck.requiredCash,
+          missingCash: cashCheck.missingCash
+        };
+      }
+
+      const movement = {
+        id: Date.now(),
+        type: 'withdraw',
+        amount: parsedAmount,
+        motivo: (motivo || '').trim() || 'Sin motivo',
+        date: new Date().toISOString(),
+        user
+      };
+
+      const nextCaja = {
+        ...currentCaja,
+        efectivo: cashCheck.nextBalance,
+        movimientos: [...(currentCaja.movimientos || []), movement]
+      };
+      cajaRef.current = nextCaja;
+      setCaja(prev => ({
+        ...prev,
+        efectivo: roundMoney((Number(prev.efectivo) || 0) - parsedAmount),
+        movimientos: [...(prev.movimientos || []), movement]
+      }));
+
+      return { success: true, movement, efectivo: cashCheck.nextBalance };
+    }
+
+    if (type === 'deposit') {
+      const movement = {
+        id: Date.now(),
+        type: 'deposit',
+        amount: parsedAmount,
+        motivo: (motivo || '').trim() || 'Sin motivo',
+        date: new Date().toISOString(),
+        user
+      };
+      const nextCash = roundMoney((Number(currentCaja.efectivo) || 0) + parsedAmount);
+      const nextCaja = {
+        ...currentCaja,
+        efectivo: nextCash,
+        movimientos: [...(currentCaja.movimientos || []), movement]
+      };
+      cajaRef.current = nextCaja;
+      setCaja(prev => ({
+        ...prev,
+        efectivo: roundMoney((Number(prev.efectivo) || 0) + parsedAmount),
+        movimientos: [...(prev.movimientos || []), movement]
+      }));
+
+      return { success: true, movement, efectivo: nextCash };
+    }
+
+    return { success: false, reason: 'INVALID_TYPE', message: 'Tipo de movimiento de caja no reconocido.' };
   }, []);
 
 
@@ -840,7 +1048,7 @@ export const useKiosco = () => {
       closedAtDate: new Date().toISOString()
     };
     setShifts(prev => [newShift, ...prev]);
-    setCaja({ 
+    const closedCaja = { 
       isOpen: false, 
       efectivo: 0, 
       openedAt: null, 
@@ -851,7 +1059,9 @@ export const useKiosco = () => {
       activeUserId: null, 
       activeUserName: null, 
       movimientos: [] 
-    });
+    };
+    cajaRef.current = closedCaja;
+    setCaja(closedCaja);
   }, []);
 
   const addReservation = useCallback((reservation) => {
@@ -897,6 +1107,7 @@ export const useKiosco = () => {
     updateUser,
     deleteUser,
     updateCaja,
+    registerCashMovement,
     payDebt,
     shifts,
     closeCajaAndSaveShift,
@@ -915,7 +1126,7 @@ export const useKiosco = () => {
     setCheckoutReservation
   }), [
     products, sales, purchases, clients, caja, users, categoryTree, suppliers, businessConfig, shifts, reservations, checkoutReservation,
-    addProduct, updateProduct, deleteProduct, deleteProducts, deleteAllProducts, clearAllData, loadDemoData, updateGlobalMargin, batchImportProducts, addSale, addPurchase, updatePurchase, addClient, batchImportClients, updateClient, deleteClient, addUser, updateUser, deleteUser, updateCaja, payDebt, closeCajaAndSaveShift, completeOnboarding, addReservation, updateReservation, deleteReservation
+    addProduct, updateProduct, deleteProduct, deleteProducts, deleteAllProducts, clearAllData, loadDemoData, updateGlobalMargin, batchImportProducts, addSale, addPurchase, updatePurchase, addClient, batchImportClients, updateClient, deleteClient, addUser, updateUser, deleteUser, updateCaja, registerCashMovement, payDebt, closeCajaAndSaveShift, completeOnboarding, addReservation, updateReservation, deleteReservation
   ]);
 
   return contextValue;

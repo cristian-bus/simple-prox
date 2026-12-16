@@ -1,5 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Search, Package, ArrowLeft, Plus, X, Box, DollarSign, Wallet, Eye, Edit2, Save, Trash2, Settings, CheckCircle2, Lock, UserCheck } from 'lucide-react';
+import {
+  roundMoney,
+  formatCashAmountAR,
+  validatePurchaseCashOperation
+} from '../utils/cashBalanceValidator';
 
 const Modal = ({ title, onClose, minWidth, children }) => (
   <div className="modal-overlay" onClick={onClose} style={{ zIndex: 1500, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(26, 31, 54, 0.6)', position: 'fixed', top: 0, left: 0, right: 0, bottom: 0 }}>
@@ -87,7 +92,17 @@ const Compras = ({ kiosco }) => {
   const [selectedAuthUserId, setSelectedAuthUserId] = useState('');
   const [authPin, setAuthPin] = useState('');
   const [authError, setAuthError] = useState('');
-  const [cajaBlockedError, setCajaBlockedError] = useState('');
+  const [cajaBlockedError, setCajaBlockedError] = useState(null);
+  const [isSubmittingPurchase, setIsSubmittingPurchase] = useState(false);
+  const isSubmittingPurchaseRef = useRef(false);
+
+  // Liberar el bloqueo de confirmación únicamente cuando ambos modales de confirmación estén cerrados
+  useEffect(() => {
+    if (!showCheckoutModal && !showAuthModal) {
+      isSubmittingPurchaseRef.current = false;
+      setIsSubmittingPurchase(false);
+    }
+  }, [showCheckoutModal, showAuthModal]);
 
   const [currentPage, setCurrentPage] = useState(1);
   const [filterEdited, setFilterEdited] = useState('Todos');
@@ -213,83 +228,104 @@ const Compras = ({ kiosco }) => {
     setCart(prev => prev.filter(item => item.id !== id));
   };
 
-  const cartTotal = cart.reduce((acc, item) => acc + ((parseInt(item.qty) || 0) * (parseFloat(item.cost) || 0)), 0);
+  const cartTotal = roundMoney(cart.reduce((acc, item) => acc + ((parseInt(item.qty) || 0) * (parseFloat(item.cost) || 0)), 0));
   const totalItems = cart.reduce((acc, item) => acc + (parseInt(item.qty) || 0), 0);
 
-  const isCashOperationBlocked = () => {
-    if (caja.isOpen) return false;
+  const getPurchaseCashValidation = () => {
+    const oldPurchase = editingPurchaseId
+      ? purchases.find(p => p.id === editingPurchaseId) || null
+      : null;
+    return validatePurchaseCashOperation({
+      caja,
+      purchaseData: { total: cartTotal, method: paymentMethod },
+      oldPurchase
+    });
+  };
 
-    if (editingPurchaseId) {
-      const oldPurchase = purchases.find(p => p.id === editingPurchaseId);
-      if (!oldPurchase) return false;
-      const oldCash = oldPurchase.method === 'Efectivo' ? Number(oldPurchase.total) || 0 : 0;
-      const newCash = paymentMethod === 'Efectivo' ? Number(cartTotal) || 0 : 0;
-      return (newCash - oldCash) !== 0;
-    }
-
-    // Nueva compra en efectivo
-    return paymentMethod === 'Efectivo';
+  const openCashBlockModal = (validationResult) => {
+    setShowAuthModal(false);
+    setShowCheckoutModal(false);
+    setCajaBlockedError({
+      reason: validationResult?.reason || 'CAJA_CLOSED',
+      title: validationResult?.title || 'Caja Cerrada',
+      message: validationResult?.message || 'Para registrar esta operación en efectivo primero debés abrir la caja. La compra no fue guardada.',
+      availableCash: validationResult?.availableCash,
+      requiredCash: validationResult?.requiredCash,
+      missingCash: validationResult?.missingCash
+    });
   };
 
   const executeConfirmPurchase = (responsibleUser) => {
-    if (isCashOperationBlocked()) {
-      setShowAuthModal(false);
-      setShowCheckoutModal(false);
-      setCajaBlockedError('Para registrar esta operación en efectivo primero debés abrir la caja. La compra no fue guardada.');
+    if (isSubmittingPurchaseRef.current) return;
+
+    const preCheck = getPurchaseCashValidation();
+    if (!preCheck.allowed) {
+      openCashBlockModal(preCheck);
       return;
     }
 
-    const sanitizedCart = cart.map(item => ({
-      ...item,
-      qty: Number(item.qty) || 1,
-      cost: Number(item.cost) || 0,
-      price: Number(item.price) || 0,
-      margin: Number(item.margin) || 0
-    }));
+    isSubmittingPurchaseRef.current = true;
+    setIsSubmittingPurchase(true);
+    try {
+      const sanitizedCart = cart.map(item => ({
+        ...item,
+        qty: Number(item.qty) || 1,
+        cost: Number(item.cost) || 0,
+        price: Number(item.price) || 0,
+        margin: Number(item.margin) || 0
+      }));
 
-    const sanitizedRemito = (remitoNumber || '').trim();
+      const sanitizedRemito = (remitoNumber || '').trim();
 
-    const purchaseData = {
-      items: sanitizedCart,
-      total: cartTotal,
-      method: paymentMethod,
-      supplierTerm: supplierTerm || 'Varios/General',
-      remitoNumber: sanitizedRemito || null,
-    };
-    
-    let result;
-    if (editingPurchaseId) {
-      const modifierInfo = {
-        id: responsibleUser ? responsibleUser.id : null,
-        name: responsibleUser ? responsibleUser.name : 'Usuario no registrado'
+      const purchaseData = {
+        items: sanitizedCart,
+        total: cartTotal,
+        method: paymentMethod,
+        supplierTerm: supplierTerm || 'Varios/General',
+        remitoNumber: sanitizedRemito || null,
       };
-      result = updatePurchase(editingPurchaseId, purchaseData, modifierInfo);
-    } else {
-      purchaseData.creatorId = responsibleUser ? responsibleUser.id : null;
-      purchaseData.creatorName = responsibleUser ? responsibleUser.name : 'Usuario no registrado';
-      result = addPurchase(purchaseData);
-    }
+      
+      let result;
+      if (editingPurchaseId) {
+        const modifierInfo = {
+          id: responsibleUser ? responsibleUser.id : null,
+          name: responsibleUser ? responsibleUser.name : 'Usuario no registrado'
+        };
+        result = updatePurchase(editingPurchaseId, purchaseData, modifierInfo);
+      } else {
+        purchaseData.creatorId = responsibleUser ? responsibleUser.id : null;
+        purchaseData.creatorName = responsibleUser ? responsibleUser.name : 'Usuario no registrado';
+        result = addPurchase(purchaseData);
+      }
 
-    // Si el hook rechazó la operación (ej: caja cerrada), NO limpiar el formulario ni el carrito
-    if (result && result.success === false) {
-      setShowAuthModal(false);
+      // Si el hook rechazó la operación (caja cerrada, efectivo insuficiente o caja cerrada histórica),
+      // liberar el bloqueo inmediatamente y NO limpiar el formulario ni el carrito.
+      if (result && result.success === false) {
+        isSubmittingPurchaseRef.current = false;
+        setIsSubmittingPurchase(false);
+        openCashBlockModal(result);
+        return;
+      }
+      
+      // Éxito: mantener el bloqueo activo hasta el cierre efectivo de los modales (anti-doble-confirmación)
+      setCart([]);
+      setRemitoNumber('');
       setShowCheckoutModal(false);
-      setCajaBlockedError(result.message || 'Para registrar esta operación en efectivo primero debés abrir la caja. La compra no fue guardada.');
-      return;
+      setShowAuthModal(false);
+      setView('list');
+      setEditingPurchaseId(null);
+    } catch (err) {
+      isSubmittingPurchaseRef.current = false;
+      setIsSubmittingPurchase(false);
+      throw err;
     }
-    
-    setCart([]);
-    setRemitoNumber('');
-    setShowCheckoutModal(false);
-    setShowAuthModal(false);
-    setView('list');
-    setEditingPurchaseId(null);
   };
 
   const handleProceedToConfirm = () => {
-    if (isCashOperationBlocked()) {
-      setShowCheckoutModal(false);
-      setCajaBlockedError('Para registrar esta operación en efectivo primero debés abrir la caja. La compra no fue guardada.');
+    if (isSubmittingPurchaseRef.current) return;
+    const preCheck = getPurchaseCashValidation();
+    if (!preCheck.allowed) {
+      openCashBlockModal(preCheck);
       return;
     }
 
@@ -305,10 +341,10 @@ const Compras = ({ kiosco }) => {
   };
 
   const handleAuthSubmit = () => {
-    if (isCashOperationBlocked()) {
-      setShowAuthModal(false);
-      setShowCheckoutModal(false);
-      setCajaBlockedError('Para registrar esta operación en efectivo primero debés abrir la caja. La compra no fue guardada.');
+    if (isSubmittingPurchaseRef.current) return;
+    const preCheck = getPurchaseCashValidation();
+    if (!preCheck.allowed) {
+      openCashBlockModal(preCheck);
       return;
     }
 
@@ -344,6 +380,7 @@ const Compras = ({ kiosco }) => {
 
   const renderCheckoutModal = () => {
     if (!showCheckoutModal) return null;
+    const cashValidation = getPurchaseCashValidation();
     return (
       <div className="modal-overlay" onClick={() => setShowCheckoutModal(false)} style={{ zIndex: 2000 }}>
         <div className="modal-content" onClick={e => e.stopPropagation()} style={{ width: '450px', backgroundColor: '#fff', borderRadius: '16px', padding: '24px' }}>
@@ -359,21 +396,30 @@ const Compras = ({ kiosco }) => {
           
           <div style={{ backgroundColor: '#f8f9fa', padding: '16px', borderRadius: '12px', marginBottom: '24px', textAlign: 'center' }}>
             <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total de Compra (Costo)</div>
-            <div style={{ fontSize: '36px', fontWeight: 700, color: '#1a1f36', marginTop: '4px' }}>$ {cartTotal.toLocaleString('es-AR')}</div>
+            <div style={{ fontSize: '36px', fontWeight: 700, color: '#1a1f36', marginTop: '4px' }}>{formatCashAmountAR(cartTotal)}</div>
           </div>
 
-          {isCashOperationBlocked() && (
-            <div style={{ backgroundColor: 'rgba(234, 67, 53, 0.08)', color: '#ea4335', padding: '12px 16px', borderRadius: '10px', fontSize: '13px', marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '10px', border: '1px solid rgba(234, 67, 53, 0.2)', lineHeight: '1.4' }}>
-              <span>⚠️ La caja se encuentra cerrada. Para registrar o modificar operaciones que afecten efectivo debés abrir la caja primero.</span>
+          {!cashValidation.allowed && (
+            <div style={{ backgroundColor: 'rgba(234, 67, 53, 0.08)', color: '#c5221f', padding: '12px 16px', borderRadius: '10px', fontSize: '13px', marginBottom: '20px', border: '1px solid rgba(234, 67, 53, 0.2)', lineHeight: '1.45' }}>
+              {cashValidation.reason === 'INSUFFICIENT_CASH' ? (
+                <>
+                  <div style={{ fontWeight: 700, marginBottom: '4px' }}>⚠️ {cashValidation.title}</div>
+                  <div>
+                    Disponible: <strong>{formatCashAmountAR(cashValidation.availableCash)}</strong> · Requerido: <strong>{formatCashAmountAR(cashValidation.requiredCash)}</strong> · Faltante: <strong>{formatCashAmountAR(cashValidation.missingCash)}</strong>
+                  </div>
+                </>
+              ) : (
+                <span>⚠️ {cashValidation.message}</span>
+              )}
             </div>
           )}
 
           <div style={{ display: 'flex', gap: '12px' }}>
-            <button className="btn btn-outline" style={{ flex: 1, padding: '14px', borderRadius: '12px', fontWeight: 600 }} onClick={() => setShowCheckoutModal(false)}>
+            <button className="btn btn-outline" style={{ flex: 1, padding: '14px', borderRadius: '12px', fontWeight: 600 }} onClick={() => setShowCheckoutModal(false)} disabled={isSubmittingPurchase}>
               Revisar Carrito
             </button>
-            <button className="btn btn-primary" style={{ flex: 1, padding: '14px', borderRadius: '12px', fontWeight: 600, backgroundColor: '#34a853', border: 'none' }} onClick={handleProceedToConfirm}>
-              Aceptar e Ingresar
+            <button className="btn btn-primary" style={{ flex: 1, padding: '14px', borderRadius: '12px', fontWeight: 600, backgroundColor: '#34a853', border: 'none', opacity: isSubmittingPurchase ? 0.65 : 1 }} onClick={handleProceedToConfirm} disabled={isSubmittingPurchase}>
+              {isSubmittingPurchase ? 'Procesando...' : 'Aceptar e Ingresar'}
             </button>
           </div>
         </div>
@@ -549,15 +595,17 @@ const Compras = ({ kiosco }) => {
               className="btn btn-outline" 
               style={{ flex: 1, padding: '12px', borderRadius: '8px', fontWeight: 600 }}
               onClick={() => setShowAuthModal(false)}
+              disabled={isSubmittingPurchase}
             >
               Cancelar
             </button>
             <button 
               className="btn btn-primary" 
-              style={{ flex: 1, padding: '12px', borderRadius: '8px', fontWeight: 600 }}
+              style={{ flex: 1, padding: '12px', borderRadius: '8px', fontWeight: 600, opacity: isSubmittingPurchase ? 0.65 : 1 }}
               onClick={handleAuthSubmit}
+              disabled={isSubmittingPurchase}
             >
-              Autorizar
+              {isSubmittingPurchase ? 'Procesando...' : 'Autorizar'}
             </button>
           </div>
         </div>
@@ -1122,24 +1170,43 @@ const Compras = ({ kiosco }) => {
       {renderSupplierModal()}
       {renderAuthModal()}
 
-      {/* Modal Aviso Caja Cerrada para Operaciones en Efectivo */}
+      {/* Modal Aviso Bloqueo de Caja (Caja Cerrada / Efectivo Insuficiente / Caja Histórica) */}
       {cajaBlockedError && (
-        <div className="modal-overlay" onClick={() => setCajaBlockedError('')} style={{ zIndex: 3500, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(26, 31, 54, 0.6)', position: 'fixed', top: 0, left: 0, right: 0, bottom: 0 }}>
-          <div className="modal-content" onClick={e => e.stopPropagation()} style={{ width: '440px', backgroundColor: '#fff', borderRadius: '16px', boxShadow: '0 20px 40px rgba(0,0,0,0.2)', padding: '28px', animation: 'scaleIn 0.2s ease-out' }}>
+        <div className="modal-overlay" onClick={() => setCajaBlockedError(null)} style={{ zIndex: 3500, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(26, 31, 54, 0.6)', position: 'fixed', top: 0, left: 0, right: 0, bottom: 0 }}>
+          <div className="modal-content" onClick={e => e.stopPropagation()} style={{ width: '460px', maxWidth: '94vw', backgroundColor: '#fff', borderRadius: '16px', boxShadow: '0 20px 40px rgba(0,0,0,0.2)', padding: '28px', animation: 'scaleIn 0.2s ease-out' }}>
             <div style={{ textAlign: 'center', marginBottom: '20px' }}>
               <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '56px', height: '56px', borderRadius: '50%', backgroundColor: 'rgba(234, 67, 53, 0.1)', marginBottom: '14px' }}>
                 <Wallet size={28} color="#ea4335" />
               </div>
-              <h3 style={{ fontSize: '20px', fontWeight: 700, margin: '0 0 8px 0', color: '#1a1f36' }}>Caja Cerrada</h3>
+              <h3 style={{ fontSize: '20px', fontWeight: 700, margin: '0 0 10px 0', color: '#1a1f36' }}>
+                {cajaBlockedError.title || 'Caja Cerrada'}
+              </h3>
+              {cajaBlockedError.reason === 'INSUFFICIENT_CASH' && (
+                <div style={{ backgroundColor: '#f8f9fa', border: '1px solid var(--color-border)', borderRadius: '12px', padding: '14px 16px', marginBottom: '14px', textAlign: 'left', fontSize: '14px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+                    <span style={{ color: 'var(--color-text-muted)' }}>Efectivo disponible</span>
+                    <strong style={{ color: '#1a1f36' }}>{formatCashAmountAR(cajaBlockedError.availableCash)}</strong>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+                    <span style={{ color: 'var(--color-text-muted)' }}>Importe requerido</span>
+                    <strong style={{ color: '#1a1f36' }}>{formatCashAmountAR(cajaBlockedError.requiredCash)}</strong>
+                  </div>
+                  <div style={{ height: '1px', backgroundColor: 'var(--color-border)', margin: '8px 0' }} />
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: '#c5221f', fontWeight: 600 }}>Importe faltante</span>
+                    <strong style={{ color: '#ea4335', fontSize: '15px' }}>{formatCashAmountAR(cajaBlockedError.missingCash)}</strong>
+                  </div>
+                </div>
+              )}
               <p style={{ color: 'var(--color-text-muted)', fontSize: '14px', lineHeight: '1.5', margin: 0 }}>
-                {cajaBlockedError}
+                {cajaBlockedError.message}
               </p>
             </div>
             <div style={{ display: 'flex', justifyContent: 'center' }}>
               <button 
                 className="btn btn-primary" 
                 style={{ padding: '12px 32px', borderRadius: '8px', fontWeight: 600, width: '100%' }}
-                onClick={() => setCajaBlockedError('')}
+                onClick={() => setCajaBlockedError(null)}
               >
                 Entendido
               </button>

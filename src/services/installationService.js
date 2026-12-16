@@ -2,15 +2,140 @@
 // Garantiza la separación estricta entre installationId, commerceId y licenseId.
 // REGLA DE ORO: Preserva con exactitud absoluta cualquier installationId preexistente.
 
-import { matchProvinceAndCity } from '../utils/argentinaGeo.js';
+import { ARGENTINA_PROVINCES, getCitiesForProvince, matchProvinceAndCity } from '../utils/argentinaGeo.js';
 import { APP_VERSION } from '../constants/version.js';
 
 const STORAGE_KEYS = {
   INSTALLATION_ID: 'kioscoprox_installation_id',
   COMMERCE_PROFILE: 'kioscoprox_commerce_profile',
   BUSINESS_CONFIG: 'kioscoprox_business_config',
-  MERCHANT_REGISTRATION: 'kioscoprox_merchant_registration'
+  MERCHANT_REGISTRATION: 'kioscoprox_merchant_registration',
+  OFFICIAL_LOCATION: 'kioscoprox_official_location'
 };
+
+export const OFFICIAL_LOCATION_UPDATED_EVENT = 'kioscoprox:official-location-updated';
+
+let lastAppliedLocationSeq = 0;
+let lastAppliedServerTimeMs = 0;
+
+function normalizeOfficialLocationInput(loc) {
+  if (!loc || typeof loc !== 'object') return null;
+  const provCode = typeof loc.provinceCode === 'string' ? loc.provinceCode.trim().toUpperCase() : '';
+  const cityCode = typeof loc.cityCode === 'string' ? loc.cityCode.trim().toUpperCase() : '';
+  if (!provCode || !cityCode) return null;
+
+  const provObj = ARGENTINA_PROVINCES.find(p => p.code === provCode);
+  if (!provObj) return null;
+  const cities = getCitiesForProvince(provCode);
+  const cityObj = cities.find(c => c.code.toUpperCase() === cityCode);
+
+  return {
+    provinceCode: provObj.code,
+    provinceName: provObj.name,
+    cityCode: cityObj ? cityObj.code : cityCode,
+    cityName: cityObj ? cityObj.name : (typeof loc.cityName === 'string' && loc.cityName.trim() ? loc.cityName.trim() : cityCode)
+  };
+}
+
+/**
+ * Obtiene la última ubicación oficial autorizada por Supabase (usada en modo online y offline).
+ */
+export function getOfficialLocation() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.OFFICIAL_LOCATION);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    const normalized = normalizeOfficialLocationInput(parsed);
+    if (!normalized) return null;
+    return {
+      ...normalized,
+      serverTimeMs: Number(parsed.serverTimeMs) || 0,
+      requestSeq: Number(parsed.requestSeq) || 0,
+      syncedAt: parsed.syncedAt || null
+    };
+  } catch (e) {
+    return null;
+  }
+}
+
+/**
+ * Aplica de forma segura la ubicación oficial recibida desde Supabase (/register, /heartbeat, /campaigns, /enroll-license).
+ * Descarta respuestas antiguas/fuera de orden y notifica a la UI/motor B2B únicamente si la ubicación cambió.
+ */
+export function applyOfficialLocationFromServer(officialLocation, meta = {}) {
+  const normalized = normalizeOfficialLocationInput(officialLocation);
+  if (!normalized) {
+    return { applied: false, reason: 'invalid_location' };
+  }
+
+  const incomingServerTimeMs = Number(meta.serverTimeMs) || 0;
+  const incomingSeq = Number(meta.requestSeq) || 0;
+  const existing = getOfficialLocation();
+  const storedServerTimeMs = Math.max(lastAppliedServerTimeMs, existing?.serverTimeMs || 0);
+  const storedSeq = Math.max(lastAppliedLocationSeq, existing?.requestSeq || 0);
+
+  // Protección anti-out-of-order: rechazar respuestas más viejas que la última ubicación oficial aplicada
+  if (incomingServerTimeMs > 0 && storedServerTimeMs > 0 && incomingServerTimeMs < storedServerTimeMs) {
+    return { applied: false, stale: true, reason: 'stale_server_timestamp' };
+  }
+  if (incomingSeq > 0 && storedSeq > 0 && incomingSeq < storedSeq && (incomingServerTimeMs === 0 || incomingServerTimeMs <= storedServerTimeMs)) {
+    return { applied: false, stale: true, reason: 'stale_request_seq' };
+  }
+
+  const effectiveServerTimeMs = Math.max(storedServerTimeMs, incomingServerTimeMs);
+  const effectiveSeq = Math.max(storedSeq, incomingSeq);
+  lastAppliedServerTimeMs = effectiveServerTimeMs;
+  lastAppliedLocationSeq = effectiveSeq;
+
+  const prevProv = existing?.provinceCode || '';
+  const prevCity = existing?.cityCode || '';
+  const changed = prevProv !== normalized.provinceCode || prevCity !== normalized.cityCode;
+
+  const record = {
+    ...normalized,
+    serverTimeMs: effectiveServerTimeMs,
+    requestSeq: effectiveSeq,
+    syncedAt: new Date().toISOString()
+  };
+
+  try {
+    localStorage.setItem(STORAGE_KEYS.OFFICIAL_LOCATION, JSON.stringify(record));
+
+    // Reconciliar commerce_profile y business_config locales con la ubicación oficial del servidor
+    const rawProfile = localStorage.getItem(STORAGE_KEYS.COMMERCE_PROFILE);
+    if (rawProfile) {
+      const p = JSON.parse(rawProfile);
+      p.provinceCode = normalized.provinceCode;
+      p.provinceName = normalized.provinceName;
+      p.cityCode = normalized.cityCode;
+      p.cityName = normalized.cityName;
+      localStorage.setItem(STORAGE_KEYS.COMMERCE_PROFILE, JSON.stringify(p));
+    }
+
+    const rawBiz = localStorage.getItem(STORAGE_KEYS.BUSINESS_CONFIG);
+    if (rawBiz) {
+      const b = JSON.parse(rawBiz);
+      b.provinceCode = normalized.provinceCode;
+      b.provinceName = normalized.provinceName;
+      b.cityCode = normalized.cityCode;
+      b.cityName = normalized.cityName;
+      localStorage.setItem(STORAGE_KEYS.BUSINESS_CONFIG, JSON.stringify(b));
+    }
+
+    if (changed && typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+      window.dispatchEvent(new CustomEvent(OFFICIAL_LOCATION_UPDATED_EVENT, { detail: record }));
+    }
+  } catch (e) {
+    console.warn('[InstallationService] Error aplicando ubicación oficial del servidor:', e);
+  }
+
+  return { applied: true, changed, location: record };
+}
+
+export function __resetOfficialLocationCursorForTests() {
+  lastAppliedLocationSeq = 0;
+  lastAppliedServerTimeMs = 0;
+}
 
 const CURRENT_APP_VERSION = APP_VERSION;
 
@@ -135,7 +260,7 @@ export function getCommerceId() {
 /**
  * Obtiene el perfil completo y normalizado del comercio (CommerceProfile)
  */
-export function getCommerceProfile() {
+export function getCommerceProfile(options = {}) {
   const installationId = getInstallationId();
   let storedProfile = null;
 
@@ -182,15 +307,23 @@ export function getCommerceProfile() {
     || bizConfig.businessType 
     || 'kiosco';
 
-  // Normalizar ubicación (provincia y ciudad)
-  let geo = {
-    provinceCode: storedProfile?.provinceCode || 'AR-D',
-    provinceName: storedProfile?.provinceName || 'San Luis',
-    cityCode: storedProfile?.cityCode || 'SL-CAPITAL',
-    cityName: storedProfile?.cityName || 'San Luis Capital'
-  };
+  // Normalizar ubicación (priorizando siempre la última ubicación oficial sincronizada del servidor)
+  const officialLoc = getOfficialLocation();
+  let geo = officialLoc
+    ? {
+        provinceCode: officialLoc.provinceCode,
+        provinceName: officialLoc.provinceName,
+        cityCode: officialLoc.cityCode,
+        cityName: officialLoc.cityName
+      }
+    : {
+        provinceCode: storedProfile?.provinceCode || 'AR-D',
+        provinceName: storedProfile?.provinceName || 'San Luis',
+        cityCode: storedProfile?.cityCode || 'SL-CAPITAL',
+        cityName: storedProfile?.cityName || 'San Luis Capital'
+      };
 
-  if (!storedProfile?.provinceCode) {
+  if (!officialLoc && !storedProfile?.provinceCode) {
     const rawCity = regData.city || activation.ciudad || bizConfig.city || '';
     const inferred = matchProvinceAndCity('', rawCity);
     geo = inferred;
@@ -218,7 +351,7 @@ export function getCommerceProfile() {
   };
 
   // Persistir en caché local si no estaba guardado
-  if (!storedProfile) {
+  if (!storedProfile && options?.persist !== false) {
     saveCommerceProfile(profile);
   }
 
@@ -228,14 +361,21 @@ export function getCommerceProfile() {
 /**
  * Guarda y actualiza el CommerceProfile tanto en su clave dedicada como en la configuración local
  */
-export function saveCommerceProfile(updates = {}) {
+export function saveCommerceProfile(updates = {}, options = {}) {
   try {
-    const current = getCommerceProfile();
+    const current = getCommerceProfile({ persist: false });
+    const officialLoc = !options?.fromServer ? getOfficialLocation() : null;
     const updated = {
       ...current,
       ...updates,
       installationId: current.installationId, // INMUTABLE
       commerceId: current.commerceId,         // INMUTABLE
+      ...(officialLoc ? {
+        provinceCode: officialLoc.provinceCode,
+        provinceName: officialLoc.provinceName,
+        cityCode: officialLoc.cityCode,
+        cityName: officialLoc.cityName
+      } : {}),
       lastSeenAt: new Date().toISOString()
     };
 

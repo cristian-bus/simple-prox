@@ -9,11 +9,12 @@ import {
 } from '../services/adSyncEngine.js';
 import { isCampaignEligibleForCommerce, getCampaignStatus } from '../utils/b2bUtils.js';
 import { getLowStockReplenishmentOpportunities } from '../utils/stockOfferMatcher.js';
-import { getCommerceProfile, isValidProLicense } from '../services/installationService.js';
+import { getCommerceProfile, isValidProLicense, getOfficialLocation, OFFICIAL_LOCATION_UPDATED_EVENT } from '../services/installationService.js';
 import { getRemoteConfig, subscribeRemoteConfig } from '../services/remoteConfigService.js';
 import { APP_VERSION } from '../constants/version.js';
 import { isB2BEligibleBusinessType, getRemoteBusinessType } from '../utils/businessTypes.js';
 import { getOutbox } from '../services/syncService.js';
+import { subscribeConnectivityRecovery } from '../services/connectivityService.js';
 
 const IMPRESSION_COOLDOWN_MS = 5 * 60 * 1000; // 5 minutos de cooldown por campaña
 const DWELL_TIME_MS = 2000; // 2 segundos continuos de exposición requeridos
@@ -209,22 +210,48 @@ export function useOfertas(kiosco, isScreenActive = true) {
     }
   }, [showAds]);
 
+  const [officialLocation, setOfficialLocation] = useState(() => getOfficialLocation());
+  const officialLocationUpdatedRef = useRef(0);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleOfficialUpdate = (evt) => {
+      const nextLoc = evt?.detail || getOfficialLocation();
+      if (!nextLoc || !nextLoc.provinceCode) return;
+      setOfficialLocation(prev => {
+        if (
+          prev &&
+          prev.provinceCode === nextLoc.provinceCode &&
+          prev.cityCode === nextLoc.cityCode &&
+          prev.provinceName === nextLoc.provinceName &&
+          prev.cityName === nextLoc.cityName
+        ) {
+          return prev;
+        }
+        officialLocationUpdatedRef.current += 1;
+        return nextLoc;
+      });
+    };
+    window.addEventListener(OFFICIAL_LOCATION_UPDATED_EVENT, handleOfficialUpdate);
+    return () => window.removeEventListener(OFFICIAL_LOCATION_UPDATED_EVENT, handleOfficialUpdate);
+  }, []);
+
   const effectiveCommerceProfile = useMemo(() => {
     return {
       ...commerceProfile,
-      provinceCode: businessConfig.provinceCode || commerceProfile.provinceCode,
-      provinceName: businessConfig.provinceName || commerceProfile.provinceName,
-      cityCode: businessConfig.cityCode || commerceProfile.cityCode,
-      cityName: businessConfig.cityName || commerceProfile.cityName,
+      provinceCode: officialLocation?.provinceCode || businessConfig.provinceCode || commerceProfile.provinceCode,
+      provinceName: officialLocation?.provinceName || businessConfig.provinceName || commerceProfile.provinceName,
+      cityCode: officialLocation?.cityCode || businessConfig.cityCode || commerceProfile.cityCode,
+      cityName: officialLocation?.cityName || businessConfig.cityName || commerceProfile.cityName,
       storeName: businessConfig.storeName || commerceProfile.storeName
     };
-  }, [commerceProfile, businessConfig.provinceCode, businessConfig.provinceName, businessConfig.cityCode, businessConfig.cityName, businessConfig.storeName]);
+  }, [commerceProfile, officialLocation, businessConfig.provinceCode, businessConfig.provinceName, businessConfig.cityCode, businessConfig.cityName, businessConfig.storeName]);
 
   const merchantId = effectiveCommerceProfile.installationId || businessConfig.installationId || 'PC-DESK-001';
   const city = effectiveCommerceProfile.cityName || businessConfig.city || '';
   const effectiveStoreName = effectiveCommerceProfile.storeName || businessConfig.storeName || businessConfig.name || '';
 
-  // Sincronizar siempre datos del comercio con perfil completo
+  // Sincronizar datos del comercio sin entrar en ciclos cuando cambia la ubicación oficial desde servidor
   useEffect(() => {
     registerMerchantRemotely({
       installationId: merchantId,
@@ -242,7 +269,7 @@ export function useOfertas(kiosco, isScreenActive = true) {
       appVersion: APP_VERSION,
       city
     }).catch(() => {});
-  }, [merchantId, effectiveStoreName, businessConfig.plan, businessConfig.businessType, effectiveCommerceProfile.provinceCode, effectiveCommerceProfile.cityCode]);
+  }, [merchantId, effectiveStoreName, businessConfig.plan, businessConfig.businessType]);
 
   // Filtrar estrictamente sólo las campañas con estado "active", vigentes y elegibles geográficamente.
   // Si showAds es false, retornar siempre lista vacía para aislar todas las superficies B2B de caché previo.
@@ -371,10 +398,11 @@ export function useOfertas(kiosco, isScreenActive = true) {
 
     tryFlushHistorical();
 
-    if (typeof window !== 'undefined') {
-      window.addEventListener('online', tryFlushHistorical);
-      return () => window.removeEventListener('online', tryFlushHistorical);
-    }
+    // Unificado mediante connectivityService (evita duplicar disparos con window.online)
+    const unsubRecovery = subscribeConnectivityRecovery(() => {
+      tryFlushHistorical();
+    });
+    return () => unsubRecovery();
   }, [merchantId]);
 
   useEffect(() => {
@@ -413,17 +441,20 @@ export function useOfertas(kiosco, isScreenActive = true) {
       runSync(false);
     }
 
-    // Reaccionar inmediatamente a la recuperación de conexión a Internet
-    const handleOnline = () => {
-      if (mounted && showAdsRef.current && syncEpochRef.current === effectEpoch) {
-        runSync(false);
-        flushPendingEvents(merchantId);
-      }
-    };
-
-    if (typeof window !== 'undefined') {
-      window.addEventListener('online', handleOnline);
-    }
+    // Reaccionar de forma unificada y deduplicada a la recuperación confirmada de conectividad
+    // (sin listener duplicado en window.online; incluye recuperación tras suspensión/resume de Windows)
+    let recoveryDebounceTimer = null;
+    const unsubRecovery = subscribeConnectivityRecovery(() => {
+      if (!mounted || !showAdsRef.current || syncEpochRef.current !== effectEpoch) return;
+      if (recoveryDebounceTimer) clearTimeout(recoveryDebounceTimer);
+      recoveryDebounceTimer = setTimeout(() => {
+        recoveryDebounceTimer = null;
+        if (mounted && showAdsRef.current && syncEpochRef.current === effectEpoch) {
+          runSync(false);
+          flushPendingEvents(merchantId);
+        }
+      }, 500);
+    });
 
     // Sincronizar periódicamente cada 10 minutos (600.000 ms) en segundo plano
     const interval = setInterval(() => {
@@ -433,11 +464,10 @@ export function useOfertas(kiosco, isScreenActive = true) {
     return () => {
       mounted = false;
       clearInterval(interval);
-      if (typeof window !== 'undefined') {
-        window.removeEventListener('online', handleOnline);
-      }
+      if (recoveryDebounceTimer) clearTimeout(recoveryDebounceTimer);
+      unsubRecovery();
     };
-  }, [showAds, merchantId, city]);
+  }, [showAds, merchantId, city, effectiveCommerceProfile.provinceCode, effectiveCommerceProfile.cityCode]);
 
   // Control de hover para pausar la rotación cuando el usuario interactúa con el banner
   const [isHovered, setIsHovered] = useState(false);

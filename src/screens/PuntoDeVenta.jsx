@@ -8,6 +8,7 @@ import { getLowStockReplenishmentOpportunities } from '../utils/stockOfferMatche
 import UpdateNotificationPill from '../components/UpdateNotificationPill';
 import { formatQuantityWithUnit, getPricePerUnitLabel, sanitizeQuantityForUnit } from '../utils/unitFormat';
 import { resolveBarcodeAutoAdd, resolveSearchEnterProduct, calculateCartItemTotal } from '../utils/posSearchLogic';
+import { formatCashAmountAR, validateCashOutflow } from '../utils/cashBalanceValidator';
 
 const ACTIVE_SALE_MODALS = new Set([
   'checkoutEfectivo',
@@ -52,7 +53,7 @@ const Modal = ({ title, onClose, children, minWidth }) => (
 );
 
 const PuntoDeVenta = ({ kiosco, ofertas, setGlobalAdminAuthed }) => {
-  const { products, clients, caja, users, addSale, addClient, updateCaja, sales, closeCajaAndSaveShift, categoryTree, updateProduct, reservations, checkoutReservation, setCheckoutReservation } = kiosco;
+  const { products, clients, caja, users, addSale, addClient, updateCaja, registerCashMovement, sales, closeCajaAndSaveShift, categoryTree, updateProduct, reservations, checkoutReservation, setCheckoutReservation } = kiosco;
   const { width } = useWindowSize();
 
   const warningDays = kiosco.businessConfig?.expirationWarningDays || 15;
@@ -209,6 +210,17 @@ const PuntoDeVenta = ({ kiosco, ofertas, setGlobalAdminAuthed }) => {
   const [cajaAmount, setCajaAmount] = useState('');
   const [cajaMotivo, setCajaMotivo] = useState('');
   const [cajaOperationType, setCajaOperationType] = useState('open'); // 'open', 'deposit', 'withdraw'
+  const [cajaOpError, setCajaOpError] = useState(null);
+  const [isSubmittingCajaOp, setIsSubmittingCajaOp] = useState(false);
+  const isSubmittingCajaOpRef = useRef(false);
+
+  // Liberar el bloqueo de confirmación de caja únicamente cuando el modal haya cerrado efectivamente
+  useEffect(() => {
+    if (activeModal !== 'cajaOperation') {
+      isSubmittingCajaOpRef.current = false;
+      setIsSubmittingCajaOp(false);
+    }
+  }, [activeModal]);
 
   // Shift login states
   const [selectedUserForLogin, setSelectedUserForLogin] = useState(null);
@@ -245,47 +257,88 @@ const PuntoDeVenta = ({ kiosco, ofertas, setGlobalAdminAuthed }) => {
   };
 
   const handleCajaOperation = () => {
+    if (isSubmittingCajaOpRef.current) return;
     const amount = parseFloat(cajaAmount);
-    if(isNaN(amount) || amount <= 0) return;
-    
+    if (isNaN(amount) || amount <= 0) return;
+    if (cajaOperationType !== 'open' && !cajaMotivo.trim()) return;
+
     const activeUser = caja.isOpen ? users.find(u => u.id === (caja.activeUserId || caja.openedBy)) : null;
     let userName = activeUser ? activeUser.name : (caja.activeUserName || caja.openedByName);
     if (!userName || userName === 'Sistema') {
-       userName = users.find(u => u.role === 'Admin')?.name || 'Admin';
+      userName = users.find(u => u.role === 'Admin')?.name || 'Admin';
     }
-    
-    if(cajaOperationType === 'open') {
-       const now = new Date();
-       const timeStr = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}`;
-       const dateStr = now.toLocaleDateString('es-AR');
-       updateCaja({ 
-         isOpen: true, 
-         efectivo: amount, 
-         initialEfectivo: amount,
-         openedAt: timeStr, 
-         openedDate: dateStr,
-         openedTimestamp: now.getTime(),
-         openedBy: selectedUserForLogin?.id || null,
-         openedByName: selectedUserForLogin?.name || null,
-         activeUserId: selectedUserForLogin?.id || null,
-         activeUserName: selectedUserForLogin?.name || null
-       });
-       setIsLocked(false);
-       setSelectedUserForLogin(null);
-       setLoginPin('');
-       setPinError(false);
-       setActiveModal('cajaOpenSuccess');
-    } else if (cajaOperationType === 'deposit') {
-       const movement = { id: Date.now(), type: 'deposit', amount, motivo: cajaMotivo || 'Sin motivo', date: new Date().toISOString(), user: userName };
-       updateCaja({ efectivo: caja.efectivo + amount, movimientos: [...(caja.movimientos || []), movement] });
-       setActiveModal(null);
-    } else if (cajaOperationType === 'withdraw') {
-       const movement = { id: Date.now(), type: 'withdraw', amount, motivo: cajaMotivo || 'Sin motivo', date: new Date().toISOString(), user: userName };
-       updateCaja({ efectivo: Math.max(0, caja.efectivo - amount), movimientos: [...(caja.movimientos || []), movement] });
-       setActiveModal(null);
+
+    isSubmittingCajaOpRef.current = true;
+    setIsSubmittingCajaOp(true);
+    try {
+      if (cajaOperationType === 'open') {
+        const now = new Date();
+        const timeStr = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}`;
+        const dateStr = now.toLocaleDateString('es-AR');
+        updateCaja({
+          isOpen: true,
+          efectivo: amount,
+          initialEfectivo: amount,
+          openedAt: timeStr,
+          openedDate: dateStr,
+          openedTimestamp: now.getTime(),
+          openedBy: selectedUserForLogin?.id || null,
+          openedByName: selectedUserForLogin?.name || null,
+          activeUserId: selectedUserForLogin?.id || null,
+          activeUserName: selectedUserForLogin?.name || null
+        });
+        setIsLocked(false);
+        setSelectedUserForLogin(null);
+        setLoginPin('');
+        setPinError(false);
+        setCajaOpError(null);
+        setActiveModal('cajaOpenSuccess');
+      } else if (cajaOperationType === 'deposit') {
+        if (typeof registerCashMovement === 'function') {
+          const res = registerCashMovement({ type: 'deposit', amount, motivo: cajaMotivo || 'Sin motivo', user: userName });
+          if (res && res.success === false) {
+            isSubmittingCajaOpRef.current = false;
+            setIsSubmittingCajaOp(false);
+            setCajaOpError(res);
+            return;
+          }
+        } else {
+          const movement = { id: Date.now(), type: 'deposit', amount, motivo: cajaMotivo || 'Sin motivo', date: new Date().toISOString(), user: userName };
+          updateCaja({ efectivo: caja.efectivo + amount, movimientos: [...(caja.movimientos || []), movement] });
+        }
+        setCajaOpError(null);
+        setActiveModal(null);
+      } else if (cajaOperationType === 'withdraw') {
+        if (typeof registerCashMovement === 'function') {
+          const res = registerCashMovement({ type: 'withdraw', amount, motivo: cajaMotivo || 'Sin motivo', user: userName });
+          if (res && res.success === false) {
+            isSubmittingCajaOpRef.current = false;
+            setIsSubmittingCajaOp(false);
+            setCajaOpError(res);
+            return;
+          }
+        } else {
+          const check = validateCashOutflow({ caja, requiredCash: amount });
+          if (!check.allowed) {
+            isSubmittingCajaOpRef.current = false;
+            setIsSubmittingCajaOp(false);
+            setCajaOpError(check);
+            return;
+          }
+          const movement = { id: Date.now(), type: 'withdraw', amount, motivo: cajaMotivo || 'Sin motivo', date: new Date().toISOString(), user: userName };
+          updateCaja({ efectivo: check.nextBalance, movimientos: [...(caja.movimientos || []), movement] });
+        }
+        setCajaOpError(null);
+        setActiveModal(null);
+      }
+      // Éxito: mantener el bloqueo activo hasta el cierre efectivo del modal (anti-doble-confirmación)
+      setCajaAmount('');
+      setCajaMotivo('');
+    } catch (err) {
+      isSubmittingCajaOpRef.current = false;
+      setIsSubmittingCajaOp(false);
+      throw err;
     }
-    setCajaAmount('');
-    setCajaMotivo('');
   };
 
   const handleLoginSubmit = () => {
@@ -1538,10 +1591,10 @@ const PuntoDeVenta = ({ kiosco, ofertas, setGlobalAdminAuthed }) => {
       {activeModal === 'manageCaja' && (
         <Modal title="Gestionar Caja" onClose={() => setActiveModal(null)}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            <button className="btn btn-outline" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', padding: '12px' }} onClick={() => { setActiveModal('cajaOperation'); setCajaOperationType('deposit'); setCajaAmount(''); }}>
+            <button className="btn btn-outline" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', padding: '12px' }} onClick={() => { setCajaOpError(null); setActiveModal('cajaOperation'); setCajaOperationType('deposit'); setCajaAmount(''); }}>
                <Plus size={18} /> Ingresar Efectivo
             </button>
-            <button className="btn btn-outline" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', padding: '12px' }} onClick={() => { setActiveModal('cajaOperation'); setCajaOperationType('withdraw'); setCajaAmount(''); }}>
+            <button className="btn btn-outline" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', padding: '12px' }} onClick={() => { setCajaOpError(null); setActiveModal('cajaOperation'); setCajaOperationType('withdraw'); setCajaAmount(''); }}>
                <Minus size={18} /> Retirar Efectivo
             </button>
             <button className="btn btn-primary" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', padding: '12px', backgroundColor: 'var(--color-danger)', borderColor: 'var(--color-danger)', color: 'white' }} onClick={() => { setActiveModal('closeCaja'); setArqueoEfectivo(''); }}>
@@ -1804,8 +1857,8 @@ const PuntoDeVenta = ({ kiosco, ofertas, setGlobalAdminAuthed }) => {
 
       {/* Caja Operations (Deposit, Withdraw, Open) */}
       {activeModal === 'cajaOperation' && (
-        <Modal title={cajaOperationType === 'open' ? 'Abrir Caja' : cajaOperationType === 'deposit' ? 'Ingresar Efectivo' : 'Retirar Efectivo'} onClose={() => setActiveModal(null)}>
-          <div className="input-group" style={{ marginBottom: '24px' }}>
+        <Modal title={cajaOperationType === 'open' ? 'Abrir Caja' : cajaOperationType === 'deposit' ? 'Ingresar Efectivo' : 'Retirar Efectivo'} onClose={() => { setCajaOpError(null); setActiveModal(null); }}>
+          <div className="input-group" style={{ marginBottom: '20px' }}>
             <div style={{ marginBottom: '8px', fontSize: '14px', fontWeight: 600 }}>Monto:</div>
             <input 
                type="text" 
@@ -1813,38 +1866,66 @@ const PuntoDeVenta = ({ kiosco, ofertas, setGlobalAdminAuthed }) => {
                className="input" 
                placeholder="Ej: 5000" 
                value={cajaAmount} 
-               onChange={e => setCajaAmount(e.target.value.replace(/[^0-9.]/g, ''))}
+               onChange={e => { setCajaOpError(null); setCajaAmount(e.target.value.replace(/[^0-9.]/g, '')); }}
                style={{ paddingLeft: '12px', fontSize: '18px', fontWeight: 600, textAlign: 'center' }}
                autoFocus
                onKeyDown={(e) => {
                  if(e.key === 'Enter') {
                     e.stopPropagation();
-                    handleCajaOperation();
+                    if (cajaOperationType === 'open' || (cajaAmount && cajaMotivo.trim())) {
+                      handleCajaOperation();
+                    }
                  }
                }}
             />
           </div>
           {cajaOperationType !== 'open' && (
-            <div className="input-group" style={{ marginBottom: '24px' }}>
+            <div className="input-group" style={{ marginBottom: '20px' }}>
               <div style={{ marginBottom: '8px', fontSize: '14px', fontWeight: 600 }}>Motivo (Obligatorio):</div>
               <input 
                  type="text" 
                  className="input" 
                  placeholder="Ej: Pago proveedor, Cambio, Retiro dueño..." 
                  value={cajaMotivo} 
-                 onChange={e => setCajaMotivo(e.target.value)}
+                 onChange={e => { setCajaOpError(null); setCajaMotivo(e.target.value); }}
                  style={{ paddingLeft: '12px', fontSize: '15px' }}
                  onKeyDown={(e) => {
                    if(e.key === 'Enter') {
                       e.stopPropagation();
-                      if(cajaAmount && cajaMotivo) handleCajaOperation();
+                      if(cajaAmount && cajaMotivo.trim()) handleCajaOperation();
                    }
                  }}
               />
             </div>
           )}
-          <button className="btn btn-primary" style={{ width: '100%' }} onClick={handleCajaOperation} disabled={!cajaAmount || (cajaOperationType !== 'open' && !cajaMotivo.trim())}>
-             Confirmar
+          {cajaOpError && (
+            <div style={{ backgroundColor: 'rgba(234, 67, 53, 0.08)', border: '1px solid rgba(234, 67, 53, 0.25)', borderRadius: '12px', padding: '14px 16px', marginBottom: '18px', fontSize: '13px', color: '#1a1f36' }}>
+              <div style={{ fontWeight: 700, fontSize: '14px', color: '#c5221f', marginBottom: '8px' }}>
+                {cajaOpError.title || 'Operación rechazada'}
+              </div>
+              {cajaOpError.reason === 'INSUFFICIENT_CASH' && (
+                <div style={{ backgroundColor: '#fff', border: '1px solid var(--color-border)', borderRadius: '8px', padding: '10px 12px', marginBottom: '10px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
+                    <span style={{ color: 'var(--color-text-muted)' }}>Efectivo disponible</span>
+                    <strong>{formatCashAmountAR(cajaOpError.availableCash)}</strong>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
+                    <span style={{ color: 'var(--color-text-muted)' }}>Importe requerido</span>
+                    <strong>{formatCashAmountAR(cajaOpError.requiredCash)}</strong>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--color-border)', paddingTop: '6px', marginTop: '4px' }}>
+                    <span style={{ color: '#c5221f', fontWeight: 600 }}>Importe faltante</span>
+                    <strong style={{ color: '#ea4335' }}>{formatCashAmountAR(cajaOpError.missingCash)}</strong>
+                  </div>
+                </div>
+              )}
+              <div style={{ color: 'var(--color-text-muted)', lineHeight: '1.45' }}>
+                {cajaOpError.message}
+              </div>
+            </div>
+          )}
+          <button className="btn btn-primary" style={{ width: '100%', opacity: isSubmittingCajaOp ? 0.65 : 1 }} onClick={handleCajaOperation} disabled={isSubmittingCajaOp || !cajaAmount || (cajaOperationType !== 'open' && !cajaMotivo.trim())}>
+             {isSubmittingCajaOp ? 'Procesando...' : 'Confirmar'}
           </button>
         </Modal>
       )}

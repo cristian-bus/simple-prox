@@ -4,9 +4,388 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-terminal-id, x-terminal-token",
+  "Access-Control-Expose-Headers": "x-official-location, x-server-time-ms",
   "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
+  "Cache-Control": "no-store",
   "Content-Type": "application/json"
 };
+
+// =============================================================================
+// CATÁLOGO GEOGRÁFICO CANÓNICO DE ARGENTINA (COHERENTE CON src/utils/argentinaGeo.js)
+// =============================================================================
+export interface OfficialLocation {
+  provinceCode: string;
+  provinceName: string;
+  cityCode: string;
+  cityName: string;
+}
+
+const ARGENTINA_PROVINCE_MAP: Record<string, string> = {
+  "AR-C": "Ciudad Autónoma de Buenos Aires",
+  "AR-B": "Buenos Aires",
+  "AR-K": "Catamarca",
+  "AR-H": "Chaco",
+  "AR-U": "Chubut",
+  "AR-X": "Córdoba",
+  "AR-W": "Corrientes",
+  "AR-E": "Entre Ríos",
+  "AR-P": "Formosa",
+  "AR-Y": "Jujuy",
+  "AR-L": "La Pampa",
+  "AR-F": "La Rioja",
+  "AR-M": "Mendoza",
+  "AR-N": "Misiones",
+  "AR-Q": "Neuquén",
+  "AR-R": "Río Negro",
+  "AR-A": "Salta",
+  "AR-J": "San Juan",
+  "AR-D": "San Luis",
+  "AR-Z": "Santa Cruz",
+  "AR-S": "Santa Fe",
+  "AR-G": "Santiago del Estero",
+  "AR-V": "Tierra del Fuego",
+  "AR-T": "Tucumán"
+};
+
+const ARGENTINA_CITIES_MAP: Record<string, Array<{ code: string; name: string }>> = {
+  "AR-C": [
+    { code: "CABA-CENTRO", name: "Centro / Microcentro" },
+    { code: "CABA-PALERMO", name: "Palermo" },
+    { code: "CABA-BELGRANO", name: "Belgrano / Núñez" },
+    { code: "CABA-CABALLITO", name: "Caballito / Almagro" },
+    { code: "CABA-FLORES", name: "Flores / Floresta" },
+    { code: "CABA-SUR", name: "Barracas / La Boca" },
+    { code: "CABA-VILLA-URQUIZA", name: "Villa Urquiza / Devoto" },
+    { code: "CABA-OTRA", name: "Otros Barrios CABA" }
+  ],
+  "AR-B": [
+    { code: "BA-LA-PLATA", name: "La Plata" },
+    { code: "BA-MAR-DEL-PLATA", name: "Mar del Plata" },
+    { code: "BA-BAHIA-BLANCA", name: "Bahía Blanca" },
+    { code: "BA-TANDIL", name: "Tandil" },
+    { code: "BA-SAN-ISIDRO", name: "San Isidro / V. López" },
+    { code: "BA-VICENTE-LOPEZ", name: "Vicente López" },
+    { code: "BA-SAN-MARTIN", name: "General San Martín" },
+    { code: "BA-TIGRE", name: "Tigre" },
+    { code: "BA-PILAR", name: "Pilar" },
+    { code: "BA-QUILMES", name: "Quilmes" },
+    { code: "BA-LANUS", name: "Lanús" },
+    { code: "BA-LOMAS", name: "Lomas de Zamora" },
+    { code: "BA-AVELLANEDA", name: "Avellaneda" },
+    { code: "BA-MORON", name: "Morón" },
+    { code: "BA-LA-MATANZA", name: "La Matanza" },
+    { code: "BA-SAN-MIGUEL", name: "San Miguel" },
+    { code: "BA-MERLO", name: "Merlo" },
+    { code: "BA-MORENO", name: "Moreno" },
+    { code: "BA-PERGAMINO", name: "Pergamino" },
+    { code: "BA-OLAVARRIA", name: "Olavarría" },
+    { code: "BA-JUNIN", name: "Junín" },
+    { code: "BA-OTRA", name: "Otra localidad de Buenos Aires" }
+  ],
+  "AR-D": [
+    { code: "SL-CAPITAL", name: "San Luis Capital" },
+    { code: "SL-VILLA-MERCEDES", name: "Villa Mercedes" },
+    { code: "SL-MERLO", name: "Villa de Merlo" },
+    { code: "SL-LA-PUNTA", name: "La Punta" },
+    { code: "SL-JUANA-KOSLAY", name: "Juana Koslay" },
+    { code: "SL-POTRERO", name: "Potrero de los Funes" },
+    { code: "SL-QUINES", name: "Quines" },
+    { code: "SL-SANTA-ROSA", name: "Santa Rosa del Conlara" },
+    { code: "SL-OTRA", name: "Otra localidad de San Luis" }
+  ],
+  "AR-X": [
+    { code: "CBA-CAPITAL", name: "Córdoba Capital" },
+    { code: "CBA-RIO-CUARTO", name: "Río Cuarto" },
+    { code: "CBA-VILLA-MARIA", name: "Villa María" },
+    { code: "CBA-CARLOS-PAZ", name: "Villa Carlos Paz" },
+    { code: "CBA-SAN-FRANCISCO", name: "San Francisco" },
+    { code: "CBA-ALTA-GRACIA", name: "Alta Gracia" },
+    { code: "CBA-RIO-TERCERO", name: "Río Tercero" },
+    { code: "CBA-BELL-VILLE", name: "Bell Ville" },
+    { code: "CBA-VILLA-ALLENDE", name: "Villa Allende" },
+    { code: "CBA-OTRA", name: "Otra localidad de Córdoba" }
+  ],
+  "AR-S": [
+    { code: "SF-ROSARIO", name: "Rosario" },
+    { code: "SF-SANTA-FE", name: "Santa Fe Capital" },
+    { code: "SF-RAFAELA", name: "Rafaela" },
+    { code: "SF-VENADO-TUERTO", name: "Venado Tuerto" },
+    { code: "SF-RECONQUISTA", name: "Reconquista" },
+    { code: "SF-SANTO-TOME", name: "Santo Tomé" },
+    { code: "SF-VILLA-GOB-GALVEZ", name: "Villa Gobernador Gálvez" },
+    { code: "SF-ESPERANZA", name: "Esperanza" },
+    { code: "SF-OTRA", name: "Otra localidad de Santa Fe" }
+  ],
+  "AR-M": [
+    { code: "MDZ-CAPITAL", name: "Mendoza Capital" },
+    { code: "MDZ-GUAYMALLEN", name: "Guaymallén" },
+    { code: "MDZ-GODOY-CRUZ", name: "Godoy Cruz" },
+    { code: "MDZ-LAS-HERAS", name: "Las Heras" },
+    { code: "MDZ-SAN-RAFAEL", name: "San Rafael" },
+    { code: "MDZ-MAIPU", name: "Maipú" },
+    { code: "MDZ-LUJAN", name: "Luján de Cuyo" },
+    { code: "MDZ-SAN-MARTIN", name: "San Martín" },
+    { code: "MDZ-OTRA", name: "Otra localidad de Mendoza" }
+  ],
+  "AR-J": [
+    { code: "SJ-CAPITAL", name: "San Juan Capital" },
+    { code: "SJ-RAWSON", name: "Rawson" },
+    { code: "SJ-RIVADAVIA", name: "Rivadavia" },
+    { code: "SJ-CHIMBAS", name: "Chimbas" },
+    { code: "SJ-SANTA-LUCIA", name: "Santa Lucía" },
+    { code: "SJ-CAUCETE", name: "Caucete" },
+    { code: "SJ-POCITO", name: "Pocito" },
+    { code: "SJ-JACHAL", name: "Jáchal" },
+    { code: "SJ-OTRA", name: "Otra localidad de San Juan" }
+  ],
+  "AR-T": [
+    { code: "TUC-CAPITAL", name: "San Miguel de Tucumán" },
+    { code: "TUC-BANDA-RIO-SALI", name: "Banda del Río Salí" },
+    { code: "TUC-YERBA-BUENA", name: "Yerba Buena" },
+    { code: "TUC-CONCEPCION", name: "Concepción" },
+    { code: "TUC-TAFI-VIEJO", name: "Tafí Viejo" },
+    { code: "TUC-AGUILARES", name: "Aguilares" },
+    { code: "TUC-OTRA", name: "Otra localidad de Tucumán" }
+  ],
+  "AR-E": [
+    { code: "ER-PARANA", name: "Paraná" },
+    { code: "ER-CONCORDIA", name: "Concordia" },
+    { code: "ER-GUALEGUAYCHU", name: "Gualeguaychú" },
+    { code: "ER-CONCEPCION-URUGUAY", name: "Concepción del Uruguay" },
+    { code: "ER-GUALEGUAY", name: "Gualeguay" },
+    { code: "ER-VILLAGUAY", name: "Villaguay" },
+    { code: "ER-CHAJARI", name: "Chajarí" },
+    { code: "ER-OTRA", name: "Otra localidad de Entre Ríos" }
+  ],
+  "AR-A": [
+    { code: "SLA-CAPITAL", name: "Salta Capital" },
+    { code: "SLA-ORAN", name: "San Ramón de la Nueva Orán" },
+    { code: "SLA-TARTAGAL", name: "Tartagal" },
+    { code: "SLA-GRAL-GUEMES", name: "General Güemes" },
+    { code: "SLA-METAN", name: "San José de Metán" },
+    { code: "SLA-ROSARIO-LERMA", name: "Rosario de Lerma" },
+    { code: "SLA-OTRA", name: "Otra localidad de Salta" }
+  ]
+};
+
+function normalizeGeoStr(str: unknown): string {
+  return String(str || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
+function getCanonicalCitiesForProvince(provCode: string): Array<{ code: string; name: string }> {
+  if (ARGENTINA_CITIES_MAP[provCode]) {
+    return ARGENTINA_CITIES_MAP[provCode];
+  }
+  const provName = ARGENTINA_PROVINCE_MAP[provCode];
+  if (!provName) return [];
+  return [
+    { code: `${provCode}-CAPITAL`, name: `${provName} Capital` },
+    { code: `${provCode}-OTRA`, name: `Otra localidad de ${provName}` }
+  ];
+}
+
+export function validateAndCanonicalizeLocation(input: Record<string, unknown>): {
+  provided: boolean;
+  valid: boolean;
+  location: OfficialLocation | null;
+  reason?: string;
+} {
+  const rawProvCode = typeof input?.provinceCode === "string" ? input.provinceCode.trim().toUpperCase() : "";
+  const rawProvName = typeof input?.provinceName === "string" ? input.provinceName.trim() : "";
+  const rawCityCode = typeof input?.cityCode === "string" ? input.cityCode.trim().toUpperCase() : "";
+  const rawCityName = typeof input?.cityName === "string"
+    ? input.cityName.trim()
+    : (typeof input?.city === "string" ? input.city.trim() : "");
+
+  if (!rawProvCode && !rawCityCode && !rawProvName && !rawCityName) {
+    return { provided: false, valid: false, location: null, reason: "NOT_PROVIDED" };
+  }
+
+  const canonicalProvName = ARGENTINA_PROVINCE_MAP[rawProvCode];
+  if (!rawProvCode || !canonicalProvName) {
+    return { provided: true, valid: false, location: null, reason: "INVALID_PROVINCE_CODE" };
+  }
+
+  // Si se envió provinceName explícito, exigir coherencia con provinceCode
+  if (rawProvName) {
+    const nSent = normalizeGeoStr(rawProvName);
+    const nCanon = normalizeGeoStr(canonicalProvName);
+    const cabaAlias = rawProvCode === "AR-C" && (nSent === "caba" || nSent === "capital federal");
+    if (nSent !== nCanon && !cabaAlias) {
+      return { provided: true, valid: false, location: null, reason: "PROVINCE_NAME_MISMATCH" };
+    }
+  }
+
+  const allowedCities = getCanonicalCitiesForProvince(rawProvCode);
+  let matchedCity: { code: string; name: string } | undefined;
+
+  if (rawCityCode) {
+    matchedCity = allowedCities.find(c => c.code.toUpperCase() === rawCityCode);
+    if (!matchedCity) {
+      return { provided: true, valid: false, location: null, reason: "CITY_NOT_IN_PROVINCE" };
+    }
+  } else if (rawCityName) {
+    const nCity = normalizeGeoStr(rawCityName);
+    matchedCity = allowedCities.find(c => normalizeGeoStr(c.name) === nCity);
+    if (!matchedCity) {
+      return { provided: true, valid: false, location: null, reason: "INVALID_CITY_NAME" };
+    }
+  } else {
+    return { provided: true, valid: false, location: null, reason: "MISSING_CITY" };
+  }
+
+  if (rawCityName) {
+    const nSentCity = normalizeGeoStr(rawCityName);
+    const nCanonCity = normalizeGeoStr(matchedCity.name);
+    if (nSentCity !== nCanonCity) {
+      return { provided: true, valid: false, location: null, reason: "CITY_NAME_MISMATCH" };
+    }
+  }
+
+  return {
+    provided: true,
+    valid: true,
+    location: {
+      provinceCode: rawProvCode,
+      provinceName: canonicalProvName,
+      cityCode: matchedCity.code,
+      cityName: matchedCity.name
+    }
+  };
+}
+
+export function buildOfficialLocationFromRow(row: Record<string, any> | null | undefined): OfficialLocation | null {
+  if (!row) return null;
+  const provCode = typeof row.province_code === "string" ? row.province_code.trim().toUpperCase() : "";
+  const cityCode = typeof row.city_code === "string" ? row.city_code.trim().toUpperCase() : "";
+  if (!provCode || !cityCode) return null;
+
+  const canonicalProvName = ARGENTINA_PROVINCE_MAP[provCode];
+  if (!canonicalProvName) return null;
+  const allowedCities = getCanonicalCitiesForProvince(provCode);
+  const matchedCity = allowedCities.find(c => c.code.toUpperCase() === cityCode);
+
+  return {
+    provinceCode: provCode,
+    provinceName: canonicalProvName,
+    cityCode: matchedCity ? matchedCity.code : cityCode,
+    cityName: matchedCity ? matchedCity.name : (typeof row.city_name === "string" && row.city_name.trim() ? row.city_name.trim() : (typeof row.city === "string" && row.city.trim() ? row.city.trim() : cityCode))
+  };
+}
+
+function extractB2BMetaFromDescription(description: unknown): Record<string, any> {
+  if (!description || typeof description !== "string") return {};
+  const match = description.match(/<!--B2B_META:(.*?)-->/);
+  if (!match || !match[1]) return {};
+  try {
+    const parsed = JSON.parse(match[1]);
+    return (parsed && typeof parsed === "object") ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export function isCampaignActiveNow(campaign: Record<string, any>, nowMs = Date.now()): boolean {
+  if (!campaign) return false;
+  if (campaign.deleted === true || campaign.status === "deleted") return false;
+  const st = String(campaign.status || "active").toLowerCase();
+  if (st !== "active" && st !== "activa") return false;
+
+  const meta = extractB2BMetaFromDescription(campaign.description);
+  const start = (meta.startDate !== undefined && meta.startDate !== null && meta.startDate !== "") ? meta.startDate : (campaign.start_date || campaign.startDate || null);
+  const end = (meta.endDate !== undefined && meta.endDate !== null && meta.endDate !== "") ? meta.endDate : (campaign.end_date || campaign.endDate || null);
+
+  if (start) {
+    const sStr = String(start).trim();
+    const startMs = /^\d{4}-\d{2}-\d{2}$/.test(sStr)
+      ? Date.parse(`${sStr}T00:00:00-03:00`)
+      : Date.parse(sStr);
+    if (!Number.isNaN(startMs) && startMs > nowMs + 60_000) {
+      return false; // Programada futura
+    }
+  }
+
+  if (end) {
+    const eStr = String(end).trim();
+    const endMs = /^\d{4}-\d{2}-\d{2}$/.test(eStr)
+      ? Date.parse(`${eStr}T23:59:59.999-03:00`)
+      : Date.parse(eStr);
+    if (!Number.isNaN(endMs) && endMs < nowMs) {
+      return false; // Vencida
+    }
+  }
+
+  return true;
+}
+
+export function isCampaignGeographicallyEligible(
+  campaign: Record<string, any>,
+  officialLocation: OfficialLocation | null
+): boolean {
+  if (!campaign) return false;
+  const desc = typeof campaign.description === "string" ? campaign.description : "";
+  const meta = extractB2BMetaFromDescription(desc);
+
+  let targetProvinces: unknown = campaign.target_provinces || campaign.targetProvinces || meta.targetProvinces;
+  const targetCities: unknown = campaign.target_cities || campaign.targetCities || meta.targetCities;
+
+  // Inferencia histórica equivalente a src/utils/b2bUtils.js
+  if (!targetProvinces || (Array.isArray(targetProvinces) && targetProvinces.length === 0)) {
+    const sup = String(campaign.supplier_name || campaign.supplierName || "").toLowerCase();
+    const descLower = desc.toLowerCase();
+    const phone = String(campaign.whatsapp_number || campaign.whatsappNumber || "").replace(/\D/g, "");
+
+    if (sup.includes("san luis") || descLower.includes("san luis") || phone.startsWith("549266") || phone.startsWith("266")) {
+      targetProvinces = ["AR-D"];
+    } else if (sup.includes("córdoba") || sup.includes("cordoba") || descLower.includes("córdoba") || descLower.includes("cordoba") || phone.startsWith("549351") || phone.startsWith("351") || phone.startsWith("549358")) {
+      targetProvinces = ["AR-X"];
+    }
+  }
+
+  // Nacional ('ALL' o sin restricción geográfica): elegible para todo comercio
+  if (!targetProvinces || !Array.isArray(targetProvinces) || targetProvinces.length === 0 || targetProvinces.some(tp => normalizeGeoStr(tp) === "all")) {
+    return true;
+  }
+
+  // Si la campaña es regional/local y el comercio aún no tiene ubicación oficial, no entregar campañas de otra zona
+  if (!officialLocation || !officialLocation.provinceCode) {
+    return false;
+  }
+
+  const provCode = normalizeGeoStr(officialLocation.provinceCode);
+  const provName = normalizeGeoStr(officialLocation.provinceName);
+
+  const matchesProvince = targetProvinces.some(tp => {
+    const normTp = normalizeGeoStr(tp);
+    return normTp === "all" || normTp === provCode || (provName && normTp === provName);
+  });
+
+  if (!matchesProvince) {
+    return false;
+  }
+
+  // Segmentación por localidad / múltiples ciudades
+  if (Array.isArray(targetCities) && targetCities.length > 0 && !targetCities.some(tc => normalizeGeoStr(tc) === "all")) {
+    const cityCode = normalizeGeoStr(officialLocation.cityCode);
+    const cityName = normalizeGeoStr(officialLocation.cityName);
+
+    const matchesCity = targetCities.some(tc => {
+      const normTc = normalizeGeoStr(tc);
+      if (!normTc || normTc === "all") return true;
+      return (cityCode && normTc === cityCode) || (cityName && normTc === cityName);
+    });
+
+    if (!matchesCity) {
+      return false;
+    }
+  }
+
+  return true;
+}
 
 async function sha256Hex(str: string): Promise<string> {
   const buffer = new TextEncoder().encode(str);
@@ -74,7 +453,13 @@ async function verifyBasicLicenseToken(token: string, expectedInstallationId: st
   }
 }
 
-Deno.serve(async (req: Request) => {
+export async function handleTerminalSyncRequest(
+  req: Request,
+  deps?: {
+    adminClient?: any;
+    envGet?: (k: string) => string | undefined;
+  }
+): Promise<Response> {
   // Manejo de CORS preflight
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -84,9 +469,11 @@ Deno.serve(async (req: Request) => {
   const pathname = url.pathname.replace(/\/+$/, "");
   const action = pathname.split("/").pop() || "";
 
-  const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
-  const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-  const adminClient = createClient(supabaseUrl, supabaseServiceKey);
+  const envGet = deps?.envGet || ((k: string) => (typeof Deno !== "undefined" ? Deno.env.get(k) : undefined));
+  const adminClient = deps?.adminClient || createClient(
+    envGet("SUPABASE_URL") ?? "",
+    envGet("SUPABASE_SERVICE_ROLE_KEY") ?? ""
+  );
 
   try {
     // -------------------------------------------------------------------------
@@ -475,7 +862,17 @@ Deno.serve(async (req: Request) => {
       const body = await req.json().catch(() => ({}));
       const installationId = String(body.installationId || "").trim();
       const licenseToken = String(body.licenseToken || "").trim();
-      const merchantData = body.merchantData || {};
+      const rawMerchantData = (body.merchantData && typeof body.merchantData === "object" && !Array.isArray(body.merchantData))
+        ? body.merchantData as Record<string, unknown>
+        : {};
+      // Defensa en profundidad: /enroll-license nunca debe transportar ni alterar ubicación oficial
+      const merchantData: Record<string, unknown> = {
+        storeName: rawMerchantData.storeName ?? rawMerchantData.name ?? undefined,
+        address: rawMerchantData.address ?? undefined,
+        phone: rawMerchantData.phone ?? undefined,
+        installer: rawMerchantData.installer ?? undefined,
+        appVersion: rawMerchantData.appVersion ?? undefined
+      };
 
       if (!installationId || !licenseToken) {
         return new Response(JSON.stringify({
@@ -546,10 +943,20 @@ Deno.serve(async (req: Request) => {
 
       console.log(`[ENROLL LICENSE SUCCESS] Terminal enrolada exitosamente con licencia: ${installationId}`);
 
+      const { data: enrolledMerchant } = await adminClient
+        .from("merchants")
+        .select("province_code, province_name, city_code, city_name, city")
+        .eq("id", installationId)
+        .maybeSingle();
+
+      const officialLocation = buildOfficialLocationFromRow(enrolledMerchant);
+
       return new Response(JSON.stringify({
         success: true,
         terminalToken: rawToken,
-        installationId
+        installationId,
+        officialLocation,
+        serverTimeMs: Date.now()
       }), {
         status: 200,
         headers: corsHeaders
@@ -593,9 +1000,27 @@ Deno.serve(async (req: Request) => {
       .then(() => {});
 
     // -------------------------------------------------------------------------
-    // RUTA: /campaigns (Entrega de Campañas B2B con Control de Cupos Diarios y Totales)
+    // RUTA: /campaigns (Entrega de Campañas B2B con Filtrado Geográfico Oficial y Cupos)
     // -------------------------------------------------------------------------
     if (action === "campaigns" && req.method === "GET") {
+      // 0. Consultar ubicación oficial autorizada del comercio autenticado en Supabase
+      // REGLA CRÍTICA: Jamás confiar en query params ni headers del cliente para segmentación geográfica.
+      const { data: merchantRow, error: merchErr } = await adminClient
+        .from("merchants")
+        .select("province_code, province_name, city_code, city_name, city")
+        .eq("id", termId)
+        .maybeSingle();
+
+      if (merchErr) {
+        console.error("[terminal-sync] Error al consultar ubicación oficial del comercio:", merchErr);
+        return new Response(JSON.stringify({ success: false, error: "Error al verificar ubicación oficial del comercio" }), {
+          status: 500,
+          headers: corsHeaders
+        });
+      }
+
+      const officialLocation = buildOfficialLocationFromRow(merchantRow);
+
       // 1. Consultar campañas activas (mismo criterio base status = 'active' que la política RLS anon)
       const { data: allCampaigns, error: campErr } = await adminClient
         .from("campaigns")
@@ -618,14 +1043,11 @@ Deno.serve(async (req: Request) => {
         .from("v_campaign_daily_quotas")
         .select("campaign_id, is_quota_exhausted, is_daily_quota_exhausted, is_total_quota_exhausted");
 
-      let filteredCampaigns: any[] = [];
+      let quotaEligibleCampaigns: any[] = [];
 
       if (quotaErr || !quotas) {
         console.warn("[terminal-sync] Error al consultar v_campaign_daily_quotas. Aplicando Fail-Safe.");
-        // REGLA DE SEGURIDAD FAIL-SAFE:
-        // Campañas sin límites (diario=false y total=false) se entregan siempre.
-        // Campañas con cualquier cupo habilitado (diario o total) se excluyen preventivamente ante fallas.
-        filteredCampaigns = allCampaigns.filter((c: any) => !hasAnyLimit(c));
+        quotaEligibleCampaigns = allCampaigns.filter((c: any) => !hasAnyLimit(c));
       } else {
         const quotaMap = new Map<string, boolean>();
         for (const q of quotas) {
@@ -633,96 +1055,212 @@ Deno.serve(async (req: Request) => {
           quotaMap.set(q.campaign_id, exhausted);
         }
 
-        filteredCampaigns = allCampaigns.filter((c: any) => {
-          // Si la campaña no tiene ningún límite habilitado, siempre se entrega
+        quotaEligibleCampaigns = allCampaigns.filter((c: any) => {
           if (!hasAnyLimit(c)) {
             return true;
           }
-
-          // Si tiene límite diario y/o total habilitado, SOLO puede entregarse si la vista
-          // confirma explícitamente is_quota_exhausted === false.
           if (!quotaMap.has(c.id)) {
             return false; // Exclusión preventiva por falta de información de cupo
           }
-
           return quotaMap.get(c.id) === false;
         });
       }
 
+      // 3. Filtrado estricto por vigencia temporal y segmentación geográfica oficial en servidor
+      const nowMs = Date.now();
+      const filteredCampaigns = quotaEligibleCampaigns.filter((c: any) =>
+        isCampaignActiveNow(c, nowMs) && isCampaignGeographicallyEligible(c, officialLocation)
+      );
+
+      const respHeaders: Record<string, string> = {
+        ...corsHeaders,
+        "x-server-time-ms": String(nowMs)
+      };
+      if (officialLocation) {
+        respHeaders["x-official-location"] = encodeURIComponent(JSON.stringify(officialLocation));
+      }
+
       return new Response(JSON.stringify(filteredCampaigns), {
         status: 200,
-        headers: corsHeaders
+        headers: respHeaders
       });
     }
 
     // -------------------------------------------------------------------------
-    // RUTA: /heartbeat (Telemetría Técnica con Allowlist Estricta)
+    // RUTA: /heartbeat (Telemetría Técnica + Retorno de Ubicación Oficial)
     // -------------------------------------------------------------------------
     if (action === "heartbeat" && req.method === "POST") {
       const body = await req.json().catch(() => ({}));
-      
+      const nowIso = new Date().toISOString();
+
       const updateData: Record<string, unknown> = {
-        last_seen_at: new Date().toISOString(),
-        last_active: new Date().toISOString()
+        last_seen_at: nowIso,
+        last_active: nowIso
       };
 
       if (typeof body.appVersion === "string") updateData.app_version = body.appVersion.slice(0, 30);
       if (typeof body.configVersion === "string") updateData.config_version = body.configVersion.slice(0, 30);
       if (body.status === "active" || body.status === "inactive") updateData.status = body.status;
 
-      await adminClient
+      const { data: updatedRow } = await adminClient
         .from("merchants")
         .update(updateData)
-        .eq("id", termId);
+        .eq("id", termId)
+        .select("province_code, province_name, city_code, city_name, city")
+        .maybeSingle();
 
-      return new Response(JSON.stringify({ success: true, updated: true, installationId: termId }), {
+      const officialLocation = buildOfficialLocationFromRow(updatedRow);
+
+      return new Response(JSON.stringify({
+        success: true,
+        updated: true,
+        installationId: termId,
+        officialLocation,
+        serverTimeMs: Date.now()
+      }), {
         status: 200,
         headers: corsHeaders
       });
     }
 
     // -------------------------------------------------------------------------
-    // RUTA: /register (Registro / Perfil del Comercio Autenticado)
+    // RUTA: /register (Perfil del Comercio con Regla Write-Once Atómica para Ubicación)
     // -------------------------------------------------------------------------
     if (action === "register" && req.method === "POST") {
       const body = await req.json().catch(() => ({}));
+      const nowIso = new Date().toISOString();
 
-      // REGLA CRÍTICA: NO permitir alterar commerce_id ni installation_id mediante /register
-      const mData: Record<string, unknown> = {
-        id: termId,
-        installation_id: termId,
-        last_active: new Date().toISOString(),
-        last_seen_at: new Date().toISOString()
+      // REGLA CRÍTICA: NO permitir alterar commerce_id, installation_id ni sobrescribir ubicación ya fijada
+      const nonLocationData: Record<string, unknown> = {
+        last_active: nowIso,
+        last_seen_at: nowIso
       };
 
-      if (typeof body.storeName === "string" && body.storeName.trim()) mData.name = body.storeName.trim().slice(0, 100);
-      if (typeof body.name === "string" && body.name.trim()) mData.name = body.name.trim().slice(0, 100);
-      if (typeof body.address === "string") mData.address = body.address.trim().slice(0, 200);
-      if (typeof body.phone === "string") mData.phone = body.phone.trim().slice(0, 50);
-      if (typeof body.installer === "string") mData.installer = body.installer.trim().slice(0, 100);
-      if (typeof body.businessType === "string") mData.business_type = body.businessType.trim().slice(0, 50);
-      if (typeof body.provinceCode === "string") mData.province_code = body.provinceCode.trim().slice(0, 10);
-      if (typeof body.provinceName === "string") mData.province_name = body.provinceName.trim().slice(0, 100);
-      if (typeof body.cityCode === "string") mData.city_code = body.cityCode.trim().slice(0, 30);
-      if (typeof body.cityName === "string") {
-        mData.city_name = body.cityName.trim().slice(0, 100);
-        mData.city = body.cityName.trim().slice(0, 100);
-      }
-      if (typeof body.appVersion === "string") mData.app_version = body.appVersion.slice(0, 30);
+      if (typeof body.storeName === "string" && body.storeName.trim()) nonLocationData.name = body.storeName.trim().slice(0, 100);
+      if (typeof body.name === "string" && body.name.trim()) nonLocationData.name = body.name.trim().slice(0, 100);
+      if (typeof body.address === "string") nonLocationData.address = body.address.trim().slice(0, 200);
+      if (typeof body.phone === "string") nonLocationData.phone = body.phone.trim().slice(0, 50);
+      if (typeof body.installer === "string") nonLocationData.installer = body.installer.trim().slice(0, 100);
+      if (typeof body.businessType === "string") nonLocationData.business_type = body.businessType.trim().slice(0, 50);
+      if (typeof body.appVersion === "string") nonLocationData.app_version = body.appVersion.slice(0, 30);
 
-      // Usar upsert merge con ID de la terminal autenticada (sin alterar commerce_id)
-      const { error: upsertError } = await adminClient
+      const locCheck = validateAndCanonicalizeLocation(body);
+      let locationStatus: "assigned" | "preserved_existing" | "invalid_ignored" | "not_provided" =
+        !locCheck.provided ? "not_provided" : (locCheck.valid ? "preserved_existing" : "invalid_ignored");
+
+      // 1. Verificar existencia previa de la fila en merchants
+      const { data: existingMerchant, error: selErr } = await adminClient
         .from("merchants")
-        .upsert(mData, { onConflict: "id" });
+        .select("id, province_code, province_name, city_code, city_name, city")
+        .eq("id", termId)
+        .maybeSingle();
 
-      if (upsertError) {
-        return new Response(JSON.stringify({ success: false, error: "Error al actualizar comercio" }), {
+      if (selErr) {
+        return new Response(JSON.stringify({ success: false, error: "Error al consultar comercio" }), {
           status: 500,
           headers: corsHeaders
         });
       }
 
-      return new Response(JSON.stringify({ success: true, installationId: termId }), {
+      let rowExisted = Boolean(existingMerchant);
+
+      // 2. Si no existe aún: INSERT atómico con manejo de colisión concurrente (23505)
+      if (!rowExisted) {
+        const insertPayload: Record<string, unknown> = {
+          id: termId,
+          installation_id: termId,
+          commerce_id: termId,
+          ...nonLocationData
+        };
+        if (locCheck.valid && locCheck.location) {
+          insertPayload.province_code = locCheck.location.provinceCode;
+          insertPayload.province_name = locCheck.location.provinceName;
+          insertPayload.city_code = locCheck.location.cityCode;
+          insertPayload.city_name = locCheck.location.cityName;
+          insertPayload.city = locCheck.location.cityName;
+        }
+
+        const { error: insErr } = await adminClient
+          .from("merchants")
+          .insert(insertPayload);
+
+        if (insErr) {
+          if (insErr.code === "23505") {
+            // Otra solicitud concurrente creó la fila primero: continuar por la rama segura de actualización
+            rowExisted = true;
+          } else {
+            return new Response(JSON.stringify({ success: false, error: "Error al registrar comercio" }), {
+              status: 500,
+              headers: corsHeaders
+            });
+          }
+        } else if (locCheck.valid && locCheck.location) {
+          locationStatus = "assigned";
+        }
+      }
+
+      // 3. Si la fila ya existe: actualizar campos no-ubicacionales + write-once atómico condicional para ubicación
+      if (rowExisted) {
+        const { error: updErr } = await adminClient
+          .from("merchants")
+          .update(nonLocationData)
+          .eq("id", termId);
+
+        if (updErr) {
+          return new Response(JSON.stringify({ success: false, error: "Error al actualizar comercio" }), {
+            status: 500,
+            headers: corsHeaders
+          });
+        }
+
+        // Asignación write-once atómica a nivel de fila en PostgreSQL:
+        // Solo escribe si province_code o city_code están vacíos/nulos; dos solicitudes concurrentes
+        // se serializan por row-lock y únicamente la primera modifica la fila.
+        if (locCheck.valid && locCheck.location) {
+          const { data: assignedRows, error: locErr } = await adminClient
+            .from("merchants")
+            .update({
+              province_code: locCheck.location.provinceCode,
+              province_name: locCheck.location.provinceName,
+              city_code: locCheck.location.cityCode,
+              city_name: locCheck.location.cityName,
+              city: locCheck.location.cityName
+            })
+            .eq("id", termId)
+            .or("province_code.is.null,province_code.eq.,city_code.is.null,city_code.eq.")
+            .select("province_code, province_name, city_code, city_name");
+
+          if (locErr) {
+            return new Response(JSON.stringify({ success: false, error: "Error al asignar ubicación inicial" }), {
+              status: 500,
+              headers: corsHeaders
+            });
+          }
+
+          if (Array.isArray(assignedRows) && assignedRows.length > 0) {
+            locationStatus = "assigned";
+          } else {
+            locationStatus = "preserved_existing";
+          }
+        }
+      }
+
+      // 4. Consultar siempre la ubicación oficial final desde Supabase y devolverla al POS
+      const { data: finalMerchant } = await adminClient
+        .from("merchants")
+        .select("province_code, province_name, city_code, city_name, city")
+        .eq("id", termId)
+        .maybeSingle();
+
+      const officialLocation = buildOfficialLocationFromRow(finalMerchant);
+
+      return new Response(JSON.stringify({
+        success: true,
+        installationId: termId,
+        officialLocation,
+        locationStatus,
+        serverTimeMs: Date.now()
+      }), {
         status: 200,
         headers: corsHeaders
       });
@@ -874,4 +1412,8 @@ Deno.serve(async (req: Request) => {
       headers: corsHeaders
     });
   }
-});
+}
+
+if (typeof Deno !== "undefined" && typeof (globalThis as any).__ISOLATED_TEST_MODE__ === "undefined") {
+  Deno.serve((req: Request) => handleTerminalSyncRequest(req));
+}

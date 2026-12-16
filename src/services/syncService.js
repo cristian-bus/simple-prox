@@ -2,7 +2,19 @@
 // Maneja cola local persistente, reintentos con backoff exponencial e idempotencia.
 // Totalmente desacoplado de las operaciones de caja y ventas del POS.
 
-import { isOnline, subscribeConnectivity, checkRealConnectivity } from './connectivityService.js';
+import {
+  isOnline,
+  isBackendDegraded,
+  isTerminalAuthBlocked,
+  acquireBackendProbeSlot,
+  releaseBackendProbeSlot,
+  subscribeConnectivityRecovery,
+  subscribeBackendProbeDue,
+  checkRealConnectivity,
+  triggerConnectivityRecovery,
+  getConnectivityEpoch,
+  isSystemSuspended
+} from './connectivityService.js';
 import { getCommerceProfile } from './installationService.js';
 import { getAdConfig } from './adSyncEngine.js';
 import { APP_VERSION } from '../constants/version.js';
@@ -224,15 +236,27 @@ export async function flushOutbox() {
     return;
   }
   if (isFlushing) return;
-  if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+  if (isSystemSuspended()) return;
+  // Si la terminal está revocada/no autorizada (401/403), detener envíos no autorizados conservando el outbox intacto
+  if (isTerminalAuthBlocked()) return;
+
+  const probingDegraded = isBackendDegraded();
+  if (probingDegraded && !acquireBackendProbeSlot()) {
+    return;
+  }
 
   // CORRECCIÓN B: Adquirir isFlushing de forma síncrona antes de cualquier await
   isFlushing = true;
   notifyOutboxChange(getOutbox().length);
+  const startEpoch = getConnectivityEpoch();
+  let detectedConnectivityLoss = false;
+  let stopBatchDueToTemporaryFailure = false;
 
   try {
-    const connected = await checkRealConnectivity();
-    if (!connected) return;
+    if (!probingDegraded) {
+      const connected = await checkRealConnectivity();
+      if (!connected || isSystemSuspended() || getConnectivityEpoch() !== startEpoch) return;
+    }
 
     const items = getOutbox();
     if (items.length === 0) return;
@@ -276,99 +300,113 @@ export async function flushOutbox() {
         if (result.success) {
           // Lote exitoso: marcar como confirmados
           currentBatch.forEach(it => confirmedIds.add(it.id));
-        } else if (result.retryable) {
+        } else if (result.isConnectivityError || result.rateLimited || result.serverError || result.stalePowerEpoch) {
+          // Fallo temporal de red, timeout, suspensión, HTTP 429 o HTTP 5xx recuperable:
+          // NO consumir intentos de MAX_RETRIES ni expulsar a deadletter; reutilizar exactamente el mismo eventId
+          stopBatchDueToTemporaryFailure = true;
+          if (result.isConnectivityError && !result.stalePowerEpoch && !result.rateLimited && !result.serverError) {
+            detectedConnectivityLoss = true;
+          }
           currentBatch.forEach(it => {
-            const updated = {
+            updatedItemsMap.set(it.id, {
               ...it,
-              attempts: (it.attempts || 0) + 1,
               lastAttempt: new Date().toISOString()
-            };
-            if (updated.attempts < MAX_RETRIES) {
-              updatedItemsMap.set(it.id, updated);
-            } else {
-              deadLetterIds.add(it.id);
-              pushToDeadLetter([updated], result.status || 500, 'Excedido máximo de reintentos');
-            }
+            });
+          });
+        } else if (result.authError) {
+          // HTTP 401/403 (terminal revocada o credencial inválida):
+          // Detener envíos no autorizados y conservar métricas en outbox para eventual recuperación administrativa
+          stopBatchDueToTemporaryFailure = true;
+          currentBatch.forEach(it => {
+            updatedItemsMap.set(it.id, {
+              ...it,
+              lastAttempt: new Date().toISOString()
+            });
           });
         } else {
-          // Error permanente (4xx): mover a deadletter
+          // Error permanente de datos confirmado (ej. 400, 404, 422): archivar en deadletter con trazabilidad
           currentBatch.forEach(it => deadLetterIds.add(it.id));
-          pushToDeadLetter(currentBatch, result.status || 400, result.error || 'Error permanente no reintentable');
+          pushToDeadLetter(currentBatch, result.status || 400, result.error || 'Error permanente de datos no recuperable');
         }
       } catch (err) {
+        // Excepción de red/aborto: preservar intacto sin consumir reintentos definitivos
+        stopBatchDueToTemporaryFailure = true;
+        detectedConnectivityLoss = true;
         currentBatch.forEach(it => {
-          const updated = {
+          updatedItemsMap.set(it.id, {
             ...it,
-            attempts: (it.attempts || 0) + 1,
             lastAttempt: new Date().toISOString()
-          };
-          if (updated.attempts < MAX_RETRIES) {
-            updatedItemsMap.set(it.id, updated);
-          } else {
-            deadLetterIds.add(it.id);
-            pushToDeadLetter([updated], 0, 'Excedido máximo de reintentos por error de red');
-          }
+          });
         });
       }
     }
 
-    // 2. Despachar Operaciones Individuales vía Endpoint Seguro de Terminal (Heartbeat, Registro)
-    for (const item of otherOperations) {
-      try {
-        let result = { success: false, retryable: true };
+    // Si ocurrió suspensión, fallo temporal (5xx/429/red) o bloqueo de autenticación (401/403), detener resto del ciclo
+    if (stopBatchDueToTemporaryFailure || isSystemSuspended() || getConnectivityEpoch() !== startEpoch || isTerminalAuthBlocked()) {
+      // No retornar antes de reconciliar updatedItemsMap/confirmedIds en disco
+    } else {
+      // 2. Despachar Operaciones Individuales vía Endpoint Seguro de Terminal (Heartbeat, Registro — ambas idempotentes)
+      for (const item of otherOperations) {
+        if (isSystemSuspended() || getConnectivityEpoch() !== startEpoch || isTerminalAuthBlocked()) break;
+        try {
+          let result = { success: false, retryable: true };
 
-        if (item.type === 'HEARTBEAT') {
-          result = await sendTerminalHeartbeat({
-            appVersion: APP_VERSION,
-            configVersion: item.payload?.configVersion || '1.0.0',
-            status: item.payload?.status || 'active',
-            lastSeenAt: new Date().toISOString()
-          });
-        } else if (item.type === 'MERCHANT_REGISTER') {
-          result = await sendTerminalRegister({
-            storeName: item.payload?.storeName || item.payload?.name,
-            address: item.payload?.address,
-            phone: item.payload?.phone,
-            installer: item.payload?.installer,
-            businessType: item.payload?.businessType,
-            provinceCode: item.payload?.provinceCode,
-            provinceName: item.payload?.provinceName,
-            cityCode: item.payload?.cityCode,
-            cityName: item.payload?.cityName || item.payload?.city,
-            commerceId: item.payload?.commerceId,
-            appVersion: APP_VERSION
-          });
-        }
+          if (item.type === 'HEARTBEAT') {
+            result = await sendTerminalHeartbeat({
+              appVersion: APP_VERSION,
+              configVersion: item.payload?.configVersion || '1.0.0',
+              status: item.payload?.status || 'active',
+              lastSeenAt: new Date().toISOString()
+            });
+          } else if (item.type === 'MERCHANT_REGISTER') {
+            result = await sendTerminalRegister({
+              storeName: item.payload?.storeName || item.payload?.name,
+              address: item.payload?.address,
+              phone: item.payload?.phone,
+              installer: item.payload?.installer,
+              businessType: item.payload?.businessType,
+              provinceCode: item.payload?.provinceCode,
+              provinceName: item.payload?.provinceName,
+              cityCode: item.payload?.cityCode,
+              cityName: item.payload?.cityName || item.payload?.city,
+              commerceId: item.payload?.commerceId,
+              appVersion: APP_VERSION
+            });
+          }
 
-        if (result.success) {
-          confirmedIds.add(item.id);
-        } else if (result.retryable) {
-          const updated = {
-            ...item,
-            attempts: (item.attempts || 0) + 1,
-            lastAttempt: new Date().toISOString()
-          };
-          if (updated.attempts < MAX_RETRIES) {
-            updatedItemsMap.set(item.id, updated);
+          if (result.success) {
+            confirmedIds.add(item.id);
+          } else if (result.isConnectivityError || result.rateLimited || result.serverError || result.stalePowerEpoch) {
+            // Fallo temporal (red, 429, 5xx recuperable): preservar sin consumir attempts y frenar ráfagas
+            stopBatchDueToTemporaryFailure = true;
+            if (result.isConnectivityError && !result.stalePowerEpoch && !result.rateLimited && !result.serverError) {
+              detectedConnectivityLoss = true;
+            }
+            updatedItemsMap.set(item.id, {
+              ...item,
+              lastAttempt: new Date().toISOString()
+            });
+            break;
+          } else if (result.authError) {
+            // 401/403: detener envíos no autorizados preservando operación para recuperación administrativa
+            stopBatchDueToTemporaryFailure = true;
+            updatedItemsMap.set(item.id, {
+              ...item,
+              lastAttempt: new Date().toISOString()
+            });
+            break;
           } else {
             deadLetterIds.add(item.id);
-            pushToDeadLetter([updated], result.status || 500, 'Excedido máximo de reintentos');
+            pushToDeadLetter([item], result.status || 400, result.error || 'Error permanente de datos no recuperable');
           }
-        } else {
-          deadLetterIds.add(item.id);
-          pushToDeadLetter([item], result.status || 400, result.error || 'Error permanente no reintentable');
-        }
-      } catch (err) {
-        const updated = {
-          ...item,
-          attempts: (item.attempts || 0) + 1,
-          lastAttempt: new Date().toISOString()
-        };
-        if (updated.attempts < MAX_RETRIES) {
-          updatedItemsMap.set(item.id, updated);
-        } else {
-          deadLetterIds.add(item.id);
-          pushToDeadLetter([updated], 0, 'Excedido máximo de reintentos por excepción');
+        } catch (err) {
+          stopBatchDueToTemporaryFailure = true;
+          detectedConnectivityLoss = true;
+          updatedItemsMap.set(item.id, {
+            ...item,
+            lastAttempt: new Date().toISOString()
+          });
+          break;
         }
       }
     }
@@ -399,12 +437,18 @@ export async function flushOutbox() {
     localStorage.setItem(STORAGE_KEYS.LAST_SYNC, new Date().toISOString());
 
     // Si había más de 50 eventos y quedaron pendientes de despacho, programar siguiente lote
-    if (hasMoreEventsToFlush && reconciledRemaining.some(it => it.type === 'CAMPAIGN_EVENT')) {
+    if (hasMoreEventsToFlush && !stopBatchDueToTemporaryFailure && !detectedConnectivityLoss && reconciledRemaining.some(it => it.type === 'CAMPAIGN_EVENT')) {
       triggerFlush(500);
     }
   } finally {
     isFlushing = false;
+    if (probingDegraded) {
+      releaseBackendProbeSlot();
+    }
     notifyOutboxChange(getOutbox().length);
+    if (detectedConnectivityLoss && !isSystemSuspended()) {
+      triggerConnectivityRecovery('sync_network_failure', { checkEvenIfOnline: true }).catch(() => {});
+    }
   }
 }
 
@@ -417,10 +461,29 @@ export function triggerFlush(delay = 400) {
   }, delay);
 }
 
-// Reaccionar automáticamente a la recuperación de conexión
-subscribeConnectivity(status => {
-  if (status === 'ONLINE') {
-    triggerFlush(800);
+// Cuando expira el cooldown de degradación del backend, permitir 1 comprobación operativa real
+subscribeBackendProbeDue(() => {
+  if (isTerminalAuthBlocked() || isSystemSuspended()) return;
+  if (getOutbox().length === 0) {
+    // Si no había operaciones pendientes, encolar 1 heartbeat liviano para comprobar recuperación efectiva
+    sendHeartbeat();
+  }
+  triggerFlush(200);
+});
+
+// Reaccionar automáticamente a la recuperación confirmada de conectividad (incluyendo resume tras suspensión)
+let lastRecoveryHeartbeatAt = 0;
+subscribeConnectivityRecovery((meta) => {
+  triggerFlush(800);
+  // Tras reanudación de energía, encolar un heartbeat liviano solo si pasaron >= 15 min para refrescar officialLocation
+  const isPowerResume = meta?.reason === 'resume' || meta?.reason === 'unlock-screen';
+  const now = Date.now();
+  if (isPowerResume && (now - lastRecoveryHeartbeatAt >= 15 * 60 * 1000)) {
+    lastRecoveryHeartbeatAt = now;
+    const hasQueuedHb = getOutbox().some(it => it.type === 'HEARTBEAT');
+    if (!hasQueuedHb) {
+      sendHeartbeat();
+    }
   }
 });
 

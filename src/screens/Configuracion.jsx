@@ -4,7 +4,7 @@ import { isValidProLicense } from '../hooks/useKiosco';
 import { generate5MonthsDemoData } from '../utils/demoDataGenerator';
 import { registerMerchantRemotely } from '../services/adSyncEngine';
 import { ARGENTINA_PROVINCES, getCitiesForProvince } from '../utils/argentinaGeo';
-import { getCommerceProfile, saveCommerceProfile } from '../services/installationService';
+import { getCommerceProfile, saveCommerceProfile, getOfficialLocation, OFFICIAL_LOCATION_UPDATED_EVENT } from '../services/installationService';
 import { subscribeUpdate, checkForUpdatesManual, applyUpdateSafe, UPDATE_STATUS } from '../services/updateService';
 import { subscribeConnectivity, CONNECTIVITY_STATUS } from '../services/connectivityService';
 import { exportBackupToFile, verifyBackupIntegrity, restoreCommercialBackup } from '../services/backupService.js';
@@ -14,6 +14,7 @@ import { getProductLimitForPlan } from '../utils/planLimits';
 
 const Configuracion = ({ kiosco }) => {
   const profile = getCommerceProfile();
+  const initialOfficialLoc = getOfficialLocation();
 
   const [connStatus, setConnStatus] = useState(CONNECTIVITY_STATUS.CHECKING);
   const [updateState, setUpdateState] = useState({ status: UPDATE_STATUS.IDLE });
@@ -34,12 +35,45 @@ const Configuracion = ({ kiosco }) => {
     cuit: kiosco.businessConfig?.cuit || '',
     country: kiosco.businessConfig?.country || 'Argentina',
     businessType: normalizeBusinessType(kiosco.businessConfig?.businessType || profile.businessType, 'kiosco'),
-    provinceCode: kiosco.businessConfig?.provinceCode || profile.provinceCode || 'AR-D',
-    provinceName: kiosco.businessConfig?.provinceName || profile.provinceName || 'San Luis',
-    cityCode: kiosco.businessConfig?.cityCode || profile.cityCode || 'SL-CAPITAL',
-    cityName: kiosco.businessConfig?.cityName || profile.cityName || 'San Luis Capital',
+    provinceCode: initialOfficialLoc?.provinceCode || kiosco.businessConfig?.provinceCode || profile.provinceCode || 'AR-D',
+    provinceName: initialOfficialLoc?.provinceName || kiosco.businessConfig?.provinceName || profile.provinceName || 'San Luis',
+    cityCode: initialOfficialLoc?.cityCode || kiosco.businessConfig?.cityCode || profile.cityCode || 'SL-CAPITAL',
+    cityName: initialOfficialLoc?.cityName || kiosco.businessConfig?.cityName || profile.cityName || 'San Luis Capital',
     expirationWarningDays: kiosco.businessConfig?.expirationWarningDays || 15
   });
+
+  // Mantener la vista de ubicación siempre sincronizada con la ubicación oficial del servidor
+  useEffect(() => {
+    const syncOfficialLocToForm = (loc) => {
+      if (!loc || !loc.provinceCode) return;
+      setBusinessData(prev => {
+        if (
+          prev.provinceCode === loc.provinceCode &&
+          prev.provinceName === loc.provinceName &&
+          prev.cityCode === loc.cityCode &&
+          prev.cityName === loc.cityName
+        ) {
+          return prev;
+        }
+        return {
+          ...prev,
+          provinceCode: loc.provinceCode,
+          provinceName: loc.provinceName,
+          cityCode: loc.cityCode,
+          cityName: loc.cityName
+        };
+      });
+    };
+
+    const handleOfficialUpdate = (evt) => {
+      syncOfficialLocToForm(evt?.detail || getOfficialLocation());
+    };
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener(OFFICIAL_LOCATION_UPDATED_EVENT, handleOfficialUpdate);
+      return () => window.removeEventListener(OFFICIAL_LOCATION_UPDATED_EVENT, handleOfficialUpdate);
+    }
+  }, []);
   const [showBusinessSuccess, setShowBusinessSuccess] = useState(false);
   const [copiedId, setCopiedId] = useState(false);
   
@@ -302,9 +336,18 @@ const Configuracion = ({ kiosco }) => {
       kiosco.businessConfig?.businessType || profile.businessType,
       'kiosco'
     );
+    const latestOfficialLoc = getOfficialLocation();
+    const persistedLocation = {
+      provinceCode: latestOfficialLoc?.provinceCode || kiosco.businessConfig?.provinceCode || profile.provinceCode || 'AR-D',
+      provinceName: latestOfficialLoc?.provinceName || kiosco.businessConfig?.provinceName || profile.provinceName || 'San Luis',
+      cityCode: latestOfficialLoc?.cityCode || kiosco.businessConfig?.cityCode || profile.cityCode || 'SL-CAPITAL',
+      cityName: latestOfficialLoc?.cityName || kiosco.businessConfig?.cityName || profile.cityName || 'San Luis Capital'
+    };
+
     const updated = { 
       ...kiosco.businessConfig, 
       ...businessData,
+      ...persistedLocation,
       businessType: persistedBusinessType,
       storeName: (businessData.storeName || '').trim(),
       name: (businessData.storeName || '').trim(),
@@ -316,30 +359,24 @@ const Configuracion = ({ kiosco }) => {
       localStorage.setItem('kioscoprox_business_config', JSON.stringify(updated));
     } catch(e) {}
 
-    // Persistir CommerceProfile formal
+    // Persistir CommerceProfile formal preservando la ubicación oficial sin sobrescribirla
     saveCommerceProfile({
       storeName: (businessData.storeName || '').trim(),
       address: (businessData.address || '').trim(),
       phone: (businessData.phone || '').trim(),
       businessType: persistedBusinessType,
-      provinceCode: businessData.provinceCode,
-      provinceName: businessData.provinceName,
-      cityCode: businessData.cityCode,
-      cityName: businessData.cityName
+      ...persistedLocation
     });
     
-    // Sincronizar al panel de Supabase
+    // Sincronizar al panel de Supabase (la ubicación oficial queda protegida por regla write-once en servidor)
     registerMerchantRemotely({
       installationId: kiosco.businessConfig?.installationId,
       storeName: (businessData.storeName || '').trim(),
       businessType: getRemoteBusinessType(persistedBusinessType),
       address: (businessData.address || '').trim(),
       phone: (businessData.phone || '').trim(),
-      provinceCode: businessData.provinceCode,
-      provinceName: businessData.provinceName,
-      cityCode: businessData.cityCode,
-      cityName: businessData.cityName,
-      city: businessData.cityName,
+      ...persistedLocation,
+      city: persistedLocation.cityName,
       plan: kiosco.businessConfig?.plan || 'Básico',
       installer: kiosco.businessConfig?.activationData?.instalador || '',
       appVersion: APP_VERSION
@@ -510,54 +547,42 @@ const Configuracion = ({ kiosco }) => {
               </div>
               <div>
                 <label style={{ display: 'block', fontSize: '14px', fontWeight: 600, marginBottom: '8px' }}>Provincia</label>
-                <select 
-                  className="input" 
-                  value={businessData.provinceCode}
-                  onChange={e => {
-                    const newProvCode = e.target.value;
-                    const provObj = ARGENTINA_PROVINCES.find(p => p.code === newProvCode);
-                    const cities = getCitiesForProvince(newProvCode);
-                    const defaultCity = cities[0] || { code: `${newProvCode}-CAPITAL`, name: 'Capital' };
-                    setBusinessData({
-                      ...businessData,
-                      provinceCode: newProvCode,
-                      provinceName: provObj ? provObj.name : 'San Luis',
-                      cityCode: defaultCity.code,
-                      cityName: defaultCity.name
-                    });
+                <input
+                  type="text"
+                  className="input"
+                  value={businessData.provinceName || ARGENTINA_PROVINCES.find(p => p.code === businessData.provinceCode)?.name || businessData.provinceCode || 'San Luis'}
+                  readOnly
+                  disabled
+                  title="Para modificar tu ubicación comercial, contactá con soporte de Simple ProX"
+                  style={{
+                    padding: '8px 12px',
+                    backgroundColor: 'var(--color-background, #f8fafc)',
+                    color: 'var(--color-text-muted)',
+                    cursor: 'not-allowed'
                   }}
-                  style={{ padding: '8px 12px', appearance: 'auto' }}
-                >
-                  {ARGENTINA_PROVINCES.map(prov => (
-                    <option key={prov.code} value={prov.code}>
-                      {prov.name}
-                    </option>
-                  ))}
-                </select>
+                />
               </div>
               <div>
                 <label style={{ display: 'block', fontSize: '14px', fontWeight: 600, marginBottom: '8px' }}>Ciudad / Localidad</label>
-                <select 
-                  className="input" 
-                  value={businessData.cityCode}
-                  onChange={e => {
-                    const newCityCode = e.target.value;
-                    const cities = getCitiesForProvince(businessData.provinceCode);
-                    const cityObj = cities.find(c => c.code === newCityCode);
-                    setBusinessData({
-                      ...businessData,
-                      cityCode: newCityCode,
-                      cityName: cityObj ? cityObj.name : newCityCode
-                    });
+                <input
+                  type="text"
+                  className="input"
+                  value={businessData.cityName || getCitiesForProvince(businessData.provinceCode).find(c => c.code === businessData.cityCode)?.name || businessData.cityCode || 'San Luis Capital'}
+                  readOnly
+                  disabled
+                  title="Para modificar tu ubicación comercial, contactá con soporte de Simple ProX"
+                  style={{
+                    padding: '8px 12px',
+                    backgroundColor: 'var(--color-background, #f8fafc)',
+                    color: 'var(--color-text-muted)',
+                    cursor: 'not-allowed'
                   }}
-                  style={{ padding: '8px 12px', appearance: 'auto' }}
-                >
-                  {getCitiesForProvince(businessData.provinceCode).map(city => (
-                    <option key={city.code} value={city.code}>
-                      {city.name}
-                    </option>
-                  ))}
-                </select>
+                />
+              </div>
+              <div style={{ gridColumn: '1 / -1', marginTop: '-8px' }}>
+                <small style={{ color: 'var(--color-text-muted)', fontSize: '12px', display: 'block' }}>
+                  Para modificar tu ubicación comercial, contactá con soporte de Simple ProX
+                </small>
               </div>
               <div>
                 <label style={{ display: 'block', fontSize: '14px', fontWeight: 600, marginBottom: '8px' }}>Teléfono / WhatsApp</label>

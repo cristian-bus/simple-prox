@@ -1,9 +1,29 @@
 import { generateWhatsAppMessage, calculateDiscount, extractB2BMetadata, getCampaignStatus, generateCampaignCode } from '../utils/b2bUtils.js';
 import { enqueueOutbox, flushOutbox, getOutbox } from './syncService.js';
-import { sendTerminalRegister, getStoredTerminalToken, getTerminalSyncUrl } from './terminalIdentityService.js';
-import { getInstallationId } from './installationService.js';
+import { sendTerminalRegister, getStoredTerminalToken, getOrEnrollTerminalToken, getTerminalSyncUrl, nextLocationRequestSeq } from './terminalIdentityService.js';
+import { getInstallationId, getOfficialLocation, applyOfficialLocationFromServer } from './installationService.js';
+import {
+  isOnline,
+  getConnectivityEpoch,
+  isSystemSuspended,
+  nextBackendOpSeq,
+  parseRetryAfterMs,
+  isBackendDegraded,
+  canAttemptBackendRequest,
+  acquireBackendProbeSlot,
+  releaseBackendProbeSlot,
+  reportBackendServiceDegraded,
+  reportBackendServiceHealthy,
+  reportTerminalAuthFailure,
+  clearTerminalAuthFailure
+} from './connectivityService.js';
 import { APP_VERSION } from '../constants/version.js';
 import { getRemoteBusinessType } from '../utils/businessTypes.js';
+
+let lastSyncedMerchantSignature = null;
+export function __resetLastRegisteredSignatureForTests() {
+  lastSyncedMerchantSignature = null;
+}
 
 const CACHE_KEYS = {
   CAMPAIGNS: 'kioscoprox_offers_cache',
@@ -29,7 +49,9 @@ export function getAdConfig() {
         apiKey: parsed.apiKey || parsed.supabaseKey || '',
         enabled: parsed.enabled !== false,
         syncIntervalMinutes: parsed.syncIntervalMinutes || 15,
-        useTerminalSyncCampaigns: parsed.useTerminalSyncCampaigns === true
+        // REGLA DE SEGURIDAD (S03): El canal autenticado terminal-sync/campaigns es obligatorio
+        // y no puede desactivarse desde configuraciones antiguas, backups ni localStorage.
+        useTerminalSyncCampaigns: true
       };
     }
   } catch (e) {}
@@ -41,14 +63,17 @@ export function getAdConfig() {
     apiKey: '', 
     enabled: true, 
     syncIntervalMinutes: 15,
-    useTerminalSyncCampaigns: false
+    useTerminalSyncCampaigns: true
   };
 }
 
 // Guardar configuración de publicidad
 export function setAdConfig(config) {
   try {
-    localStorage.setItem(CACHE_KEYS.AD_CONFIG, JSON.stringify(config));
+    const sanitized = (config && typeof config === 'object')
+      ? { ...config, useTerminalSyncCampaigns: true }
+      : { useTerminalSyncCampaigns: true };
+    localStorage.setItem(CACHE_KEYS.AD_CONFIG, JSON.stringify(sanitized));
     // Limpiar caché viejo para forzar descarga limpia de Supabase
     localStorage.removeItem(CACHE_KEYS.CAMPAIGNS);
   } catch (e) {
@@ -56,13 +81,54 @@ export function setAdConfig(config) {
   }
 }
 
-// Obtener campañas almacenadas en caché
+function isCachedCampaignCompatibleWithOfficialLocation(campaign, officialLoc) {
+  if (!officialLoc || !officialLoc.provinceCode) return true;
+  if (!campaign || typeof campaign !== 'object') return false;
+
+  const { meta } = extractB2BMetadata(campaign.description || '');
+  const rawProvs = Array.isArray(campaign.targetProvinces)
+    ? campaign.targetProvinces
+    : (Array.isArray(meta?.targetProvinces) ? meta.targetProvinces : []);
+  const normProvs = rawProvs
+    .map(p => String(p || '').trim().toUpperCase())
+    .filter(Boolean);
+
+  // Campañas nacionales o sin restricción provincial explícita
+  if (normProvs.length === 0 || normProvs.includes('ALL')) {
+    return true;
+  }
+
+  const officialProv = String(officialLoc.provinceCode || '').trim().toUpperCase();
+  if (!normProvs.includes(officialProv)) {
+    return false;
+  }
+
+  const rawCities = Array.isArray(campaign.targetCities)
+    ? campaign.targetCities
+    : (Array.isArray(meta?.targetCities) ? meta.targetCities : []);
+  const normCities = rawCities
+    .map(c => String(c || '').trim().toUpperCase())
+    .filter(Boolean);
+
+  if (normCities.length === 0 || normCities.includes('ALL')) {
+    return true;
+  }
+
+  const officialCity = String(officialLoc.cityCode || '').trim().toUpperCase();
+  return Boolean(officialCity && normCities.includes(officialCity));
+}
+
+// Obtener campañas almacenadas en caché (filtradas defensivamente por ubicación oficial)
 export function getCachedCampaigns() {
   try {
     const raw = localStorage.getItem(CACHE_KEYS.CAMPAIGNS);
     if (raw !== null) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
+        const officialLoc = getOfficialLocation();
+        if (officialLoc && officialLoc.provinceCode) {
+          return parsed.filter(c => isCachedCampaignCompatibleWithOfficialLocation(c, officialLoc));
+        }
         return parsed;
       }
     }
@@ -89,7 +155,7 @@ export async function syncCampaignsRemotely(merchantInfo = {}) {
     return getCachedCampaigns();
   }
 
-  // 1. Cargar desde ad_config.json estático si existe
+  // 1. Cargar desde ad_config.json estático si existe (sin permitir nunca desactivar terminal-sync)
   let supabaseUrl = config.supabaseUrl || DEFAULT_SUPABASE_URL;
   let supabaseKey = config.supabaseKey;
 
@@ -113,49 +179,93 @@ export async function syncCampaignsRemotely(merchantInfo = {}) {
   }
 
   const isValidKey = supabaseKey && !supabaseKey.includes('...') && supabaseKey.length > 15;
+  const canAttemptNetwork = !isSystemSuspended() && canAttemptBackendRequest() && (isOnline() || isBackendDegraded() || (typeof navigator !== 'undefined' && navigator.onLine));
 
-  if (supabaseUrl && isValidKey && navigator.onLine) {
+  if (supabaseUrl && isValidKey && canAttemptNetwork) {
+    const probingDegraded = isBackendDegraded();
+    const acquiredProbe = probingDegraded ? acquireBackendProbeSlot() : true;
+    if (!acquiredProbe) {
+      return getCachedCampaigns();
+    }
+    const startEpoch = getConnectivityEpoch();
+    const opSeq = nextBackendOpSeq();
+    const controller = new AbortController();
+    let timeoutId = null;
     try {
-      const useTerminalSync = config.useTerminalSyncCampaigns === true;
-      let endpoint;
-      const reqHeaders = {
-        'Accept': 'application/json'
-      };
-
-      if (useTerminalSync) {
-        const terminalSyncUrl = getTerminalSyncUrl();
-        endpoint = `${terminalSyncUrl}/campaigns`;
-        const installationId = merchantInfo?.installationId || getInstallationId();
-        const terminalToken = await getStoredTerminalToken();
-
-        if (!installationId || !terminalToken) {
-          console.warn('[AdSyncEngine] Sin credencial de terminal activa para terminal-sync/campaigns. Preservando caché local.');
-          return getCachedCampaigns();
-        }
-
-        reqHeaders['Content-Type'] = 'application/json';
-        reqHeaders['x-terminal-id'] = installationId;
-        reqHeaders['x-terminal-token'] = terminalToken;
-        if (supabaseKey) {
-          reqHeaders['apikey'] = supabaseKey;
-          reqHeaders['Authorization'] = `Bearer ${supabaseKey}`;
-        }
-      } else {
-        const baseUrl = supabaseUrl.replace(/\/$/, '');
-        endpoint = baseUrl.includes('/rest/v1') 
-          ? `${baseUrl}/campaigns?select=*`
-          : `${baseUrl}/rest/v1/campaigns?select=*`;
-
-        reqHeaders['apikey'] = supabaseKey;
-        reqHeaders['Authorization'] = `Bearer ${supabaseKey}`;
+      const reqSeq = nextLocationRequestSeq();
+      const terminalSyncUrl = getTerminalSyncUrl();
+      const endpoint = `${terminalSyncUrl}/campaigns`;
+      const installationId = merchantInfo?.installationId || getInstallationId();
+      let terminalToken = await getStoredTerminalToken();
+      if (!terminalToken) {
+        terminalToken = await getOrEnrollTerminalToken();
       }
 
+      if (isSystemSuspended() || getConnectivityEpoch() !== startEpoch) {
+        return getCachedCampaigns();
+      }
+
+      // REGLA DE SEGURIDAD (S03): Jamás caer en /rest/v1/campaigns público sin filtrado geográfico oficial
+      if (!installationId || !terminalToken) {
+        console.warn('[AdSyncEngine] Sin credencial de terminal activa para terminal-sync/campaigns. Preservando caché local sin fallback público.');
+        return getCachedCampaigns();
+      }
+
+      const reqHeaders = {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+        'x-terminal-id': installationId,
+        'x-terminal-token': terminalToken,
+        'apikey': supabaseKey,
+        'Authorization': `Bearer ${supabaseKey}`
+      };
+
+      timeoutId = setTimeout(() => controller.abort(), 10000);
       const response = await fetch(endpoint, {
         headers: reqHeaders,
-        cache: 'no-store'
+        cache: 'no-store',
+        signal: controller.signal
       });
+      clearTimeout(timeoutId);
+      timeoutId = null;
+
+      // Descartar respuestas HTTP tardías anteriores a una suspensión/reanudación
+      if (isSystemSuspended() || getConnectivityEpoch() !== startEpoch) {
+        return getCachedCampaigns();
+      }
+
+      if (response.status === 401 || response.status === 403) {
+        reportTerminalAuthFailure(response.status, 'Credencial rechazada en terminal-sync/campaigns');
+        return getCachedCampaigns();
+      }
+
+      if (response.status >= 500 || response.status === 429) {
+        reportBackendServiceDegraded({
+          statusCode: response.status,
+          retryAfterMs: parseRetryAfterMs(response.headers?.get?.('retry-after')),
+          service: 'terminal-sync',
+          detail: `HTTP ${response.status} en terminal-sync/campaigns`,
+          opSeq
+        });
+        return getCachedCampaigns();
+      }
 
       if (response.ok) {
+        clearTerminalAuthFailure();
+        reportBackendServiceHealthy({ opSeq, service: 'terminal-sync' });
+        if (response.headers && typeof response.headers.get === 'function') {
+          const rawOfficialHeader = response.headers.get('x-official-location');
+          const rawServerTime = response.headers.get('x-server-time-ms');
+          if (rawOfficialHeader) {
+            try {
+              const parsedLoc = JSON.parse(decodeURIComponent(rawOfficialHeader));
+              applyOfficialLocationFromServer(parsedLoc, {
+                serverTimeMs: Number(rawServerTime) || 0,
+                requestSeq: reqSeq
+              });
+            } catch (e) {}
+          }
+        }
         const rawData = await response.json();
         if (Array.isArray(rawData)) {
           // Filtrar estrictamente solo las activas (usando cálculo unificado de estado)
@@ -224,7 +334,14 @@ export async function syncCampaignsRemotely(merchantInfo = {}) {
         }
       }
     } catch (err) {
-      console.warn('[AdSyncEngine] Error conectando a Supabase REST API:', err);
+      console.warn('[AdSyncEngine] Error conectando a terminal-sync/campaigns:', err);
+    } finally {
+      if (timeoutId !== null) {
+        clearTimeout(timeoutId);
+      }
+      if (probingDegraded && acquiredProbe) {
+        releaseBackendProbeSlot();
+      }
     }
   }
 
@@ -301,6 +418,12 @@ export async function registerMerchantRemotely(merchantInfo = {}) {
 
   const mAppVersion = APP_VERSION;
 
+  const officialLoc = getOfficialLocation();
+  const effectiveProvinceCode = officialLoc?.provinceCode || merchantInfo?.provinceCode || savedRegistration?.provinceCode || localBiz?.provinceCode || 'AR-D';
+  const effectiveProvinceName = officialLoc?.provinceName || merchantInfo?.provinceName || savedRegistration?.provinceName || localBiz?.provinceName || 'San Luis';
+  const effectiveCityCode = officialLoc?.cityCode || merchantInfo?.cityCode || savedRegistration?.cityCode || localBiz?.cityCode || 'SL-CAPITAL';
+  const effectiveCityName = officialLoc?.cityName || merchantInfo?.cityName || mCity || savedRegistration?.cityName || localBiz?.cityName || 'San Luis Capital';
+
   // Guardar en caché local persistente para que nunca se pierda
   const completeMerchantInfo = {
     installationId: mId,
@@ -310,16 +433,36 @@ export async function registerMerchantRemotely(merchantInfo = {}) {
     address: mAddress,
     phone: mPhone,
     installer: mInstaller,
-    city: mCity,
-    cityName: merchantInfo?.cityName || mCity,
-    provinceCode: merchantInfo?.provinceCode || savedRegistration?.provinceCode || localBiz?.provinceCode || 'AR-D',
-    provinceName: merchantInfo?.provinceName || savedRegistration?.provinceName || localBiz?.provinceName || 'San Luis',
-    cityCode: merchantInfo?.cityCode || savedRegistration?.cityCode || localBiz?.cityCode || 'SL-CAPITAL',
+    city: effectiveCityName,
+    cityName: effectiveCityName,
+    provinceCode: effectiveProvinceCode,
+    provinceName: effectiveProvinceName,
+    cityCode: effectiveCityCode,
     businessType: getRemoteBusinessType(merchantInfo?.businessType || localBiz?.businessType || 'kiosco'),
     ip: mIp,
     appVersion: mAppVersion,
     lastActive: new Date().toISOString()
   };
+
+  // Deduplicación anti-ciclos: evitar envíos repetitivos cuando el perfil efectivo no cambió
+  const registerSignature = JSON.stringify({
+    installationId: completeMerchantInfo.installationId,
+    storeName: completeMerchantInfo.storeName,
+    plan: completeMerchantInfo.plan,
+    address: completeMerchantInfo.address,
+    phone: completeMerchantInfo.phone,
+    installer: completeMerchantInfo.installer,
+    businessType: completeMerchantInfo.businessType,
+    provinceCode: completeMerchantInfo.provinceCode,
+    cityCode: completeMerchantInfo.cityCode,
+    appVersion: completeMerchantInfo.appVersion
+  });
+  const hasPendingSync = (() => {
+    try { return localStorage.getItem(CACHE_KEYS.PENDING_MERCHANT_SYNC) === 'true'; } catch { return false; }
+  })();
+  if (!merchantInfo?.force && !hasPendingSync && lastSyncedMerchantSignature === registerSignature) {
+    return true;
+  }
 
   try {
     localStorage.setItem(CACHE_KEYS.MERCHANT_REGISTRATION, JSON.stringify(completeMerchantInfo));
@@ -341,7 +484,8 @@ export async function registerMerchantRemotely(merchantInfo = {}) {
   }
 
   const isValidKey = supabaseKey && !supabaseKey.includes('...') && supabaseKey.length > 15;
-  if (!supabaseUrl || !isValidKey || !navigator.onLine) {
+  const canAttemptNetwork = !isSystemSuspended() && (isOnline() || (typeof navigator !== 'undefined' && navigator.onLine));
+  if (!supabaseUrl || !isValidKey || !canAttemptNetwork) {
     try {
       localStorage.setItem(CACHE_KEYS.PENDING_MERCHANT_SYNC, 'true');
     } catch(e) {}
@@ -351,6 +495,7 @@ export async function registerMerchantRemotely(merchantInfo = {}) {
   try {
     const res = await sendTerminalRegister(completeMerchantInfo);
     if (res.success) {
+      lastSyncedMerchantSignature = registerSignature;
       try {
         localStorage.removeItem(CACHE_KEYS.PENDING_MERCHANT_SYNC);
       } catch(e) {}
@@ -445,7 +590,8 @@ export function trackAdEvent({ campaignId, merchantId, eventType }) {
 
 // Compatibilidad con invocaciones legacy: migra pendientes si hubiese y delega a flushOutbox
 export async function flushPendingEvents(merchantId) {
-  if (!navigator.onLine) return;
+  const canAttemptNetwork = !isSystemSuspended() && (isOnline() || (typeof navigator !== 'undefined' && navigator.onLine));
+  if (!canAttemptNetwork) return;
 
   // Si hay una sincronización pendiente de datos del comercio, reintentarla ahora que hay red
   try {

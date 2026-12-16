@@ -2,8 +2,87 @@
 // Gestiona el ciclo de vida del token de terminal, almacenamiento seguro (DPAPI/Electron)
 // y envío autenticado de telemetría, perfil del comercio y eventos de campañas.
 
-import { getInstallationId, getCommerceProfile } from './installationService.js';
+import { getInstallationId, getCommerceProfile, applyOfficialLocationFromServer } from './installationService.js';
 import { getAdConfig } from './adSyncEngine.js';
+import {
+  getConnectivityEpoch,
+  isSystemSuspended,
+  nextBackendOpSeq,
+  parseRetryAfterMs,
+  reportBackendServiceDegraded,
+  reportBackendServiceHealthy,
+  reportTerminalAuthFailure,
+  clearTerminalAuthFailure
+} from './connectivityService.js';
+
+const REQUEST_TIMEOUT_MS = 10000;
+
+/**
+ * Ejecuta fetch con timeout estricto (AbortController) y validación de powerEpoch
+ * para cancelar solicitudes obsoletas y descartar respuestas tardías tras suspensión.
+ */
+async function fetchWithTimeout(url, options = {}, timeoutMs = REQUEST_TIMEOUT_MS) {
+  const startEpoch = getConnectivityEpoch();
+  if (isSystemSuspended()) {
+    return {
+      abortedByPower: true,
+      timedOut: false,
+      networkError: true,
+      response: null,
+      error: 'Sistema en suspensión'
+    };
+  }
+
+  const controller = new AbortController();
+  let timedOut = false;
+  const timerId = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+
+  try {
+    const response = await fetch(url, {
+      ...options,
+      signal: controller.signal
+    });
+    clearTimeout(timerId);
+
+    // Proteger contra respuestas HTTP tardías anteriores a una nueva suspensión/reanudación
+    if (isSystemSuspended() || getConnectivityEpoch() !== startEpoch) {
+      return {
+        abortedByPower: true,
+        timedOut: false,
+        networkError: true,
+        response: null,
+        error: 'Respuesta tardía descartada tras cambio de energía del sistema'
+      };
+    }
+
+    return {
+      abortedByPower: false,
+      timedOut: false,
+      networkError: false,
+      response,
+      error: null
+    };
+  } catch (err) {
+    clearTimeout(timerId);
+    const stalePower = isSystemSuspended() || getConnectivityEpoch() !== startEpoch;
+    return {
+      abortedByPower: stalePower,
+      timedOut,
+      networkError: true,
+      response: null,
+      error: timedOut ? 'Timeout de solicitud de red' : (err?.message || 'Error de conexión de red')
+    };
+  }
+}
+
+let locationRequestSeqCounter = 0;
+export function nextLocationRequestSeq() {
+  locationRequestSeqCounter += 1;
+  return locationRequestSeqCounter;
+}
 
 const STORAGE_KEYS = {
   TOKEN_ENC: 'kioscoprox_terminal_cred_enc',
@@ -56,12 +135,14 @@ export async function storeTerminalToken(token) {
       if (res && res.success && res.encrypted) {
         localStorage.setItem(STORAGE_KEYS.TOKEN_ENC, res.encrypted);
         localStorage.removeItem(STORAGE_KEYS.TOKEN_RAW); // Eliminar texto plano
+        clearTerminalAuthFailure();
         return;
       }
     }
 
     // 2. Fallback de persistencia local
     localStorage.setItem(STORAGE_KEYS.TOKEN_RAW, token);
+    clearTerminalAuthFailure();
   } catch (e) {
     console.error('[TerminalIdentity] Error guardando token:', e);
   }
@@ -81,11 +162,11 @@ export async function getOrEnrollTerminalToken() {
     ? localStorage.getItem(STORAGE_KEYS.ENROLLMENT_TICKET)
     : null;
 
-  // 1. Intentar enrolamiento mediante ticket administrativo si estuviera presente
+  // 1. Intentar enrolamiento mediante ticket administrativo si estuviera presente (NO idempotente: no se reintenta en bucle)
   if (enrollmentTicket) {
     const syncUrl = getTerminalSyncUrl();
     try {
-      const res = await fetch(`${syncUrl}/enroll`, {
+      const net = await fetchWithTimeout(`${syncUrl}/enroll`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -93,10 +174,12 @@ export async function getOrEnrollTerminalToken() {
           enrollmentTicket
         })
       });
+      const res = net.response;
 
-      if (res.ok) {
+      if (res && res.ok) {
         const data = await res.json();
         if (data.success && data.terminalToken) {
+          clearTerminalAuthFailure();
           await storeTerminalToken(data.terminalToken);
           if (typeof localStorage !== 'undefined') {
             localStorage.removeItem(STORAGE_KEYS.ENROLLMENT_TICKET);
@@ -113,7 +196,7 @@ export async function getOrEnrollTerminalToken() {
     }
   }
 
-  // 2. Intentar enrolamiento seguro mediante certificado digital de Licencia Básica legítima
+  // 2. Intentar enrolamiento seguro mediante certificado digital de Licencia Básica legítima (NO idempotente)
   const licenseToken = (typeof localStorage !== 'undefined')
     ? localStorage.getItem('kioscoprox_license_token')
     : null;
@@ -122,7 +205,7 @@ export async function getOrEnrollTerminalToken() {
     const syncUrl = getTerminalSyncUrl();
     try {
       const merchantData = getCommerceProfile();
-      const res = await fetch(`${syncUrl}/enroll-license`, {
+      const net = await fetchWithTimeout(`${syncUrl}/enroll-license`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -131,18 +214,26 @@ export async function getOrEnrollTerminalToken() {
           merchantData
         })
       });
+      const res = net.response;
 
-      if (res.ok) {
+      if (res && res.ok) {
         const data = await res.json();
         if (data.success && data.terminalToken) {
+          clearTerminalAuthFailure();
           await storeTerminalToken(data.terminalToken);
+          if (data.officialLocation) {
+            applyOfficialLocationFromServer(data.officialLocation, {
+              serverTimeMs: data.serverTimeMs,
+              requestSeq: nextLocationRequestSeq()
+            });
+          }
           try {
             const { replayDeadLetterEvents } = await import('./syncService.js');
             replayDeadLetterEvents();
           } catch (e) {}
           return data.terminalToken;
         }
-      } else {
+      } else if (res) {
         const errData = await res.json().catch(() => ({}));
         console.warn('[TerminalIdentity] Enrolamiento por licencia rechazado:', res.status, errData);
       }
@@ -164,8 +255,10 @@ export async function sendTerminalHeartbeat(payload = {}) {
     return { success: false, retryable: true, error: 'Sin credencial de terminal' };
   }
 
+  const reqSeq = nextLocationRequestSeq();
+  const opSeq = nextBackendOpSeq();
   const syncUrl = getTerminalSyncUrl();
-  const res = await fetch(`${syncUrl}/heartbeat`, {
+  const net = await fetchWithTimeout(`${syncUrl}/heartbeat`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -175,20 +268,60 @@ export async function sendTerminalHeartbeat(payload = {}) {
     body: JSON.stringify(payload)
   });
 
+  if (net.networkError || !net.response) {
+    return {
+      success: false,
+      retryable: true,
+      isConnectivityError: true,
+      isTimeout: net.timedOut,
+      stalePowerEpoch: net.abortedByPower,
+      status: 0,
+      error: net.error || 'Error temporal de conexión'
+    };
+  }
+
+  const res = net.response;
   if (res.ok) {
-    return { success: true };
+    clearTerminalAuthFailure();
+    reportBackendServiceHealthy({ opSeq, service: 'terminal-sync' });
+    const data = await res.json().catch(() => ({}));
+    if (data && data.officialLocation) {
+      applyOfficialLocationFromServer(data.officialLocation, {
+        serverTimeMs: data.serverTimeMs,
+        requestSeq: reqSeq
+      });
+    }
+    return {
+      success: true,
+      officialLocation: data?.officialLocation || null,
+      serverTimeMs: data?.serverTimeMs || null
+    };
   }
 
-  if (res.status === 401) {
-    // Seguridad: NO borrar el token local automáticamente ante 401 para evitar caer en limbo 409 (Fase 0.2.1)
-    console.warn('[TerminalIdentity] HTTP 401: Credencial no autorizada o pendiente de activación.');
-    return { success: false, retryable: false, status: 401, error: 'Credencial no autorizada' };
+  if (res.status === 401 || res.status === 403) {
+    // Seguridad: NO borrar el token local automáticamente ante 401/403 ni confundir con pérdida de Internet
+    reportTerminalAuthFailure(res.status, 'Credencial no autorizada o revocada en heartbeat');
+    console.warn(`[TerminalIdentity] HTTP ${res.status}: Credencial no autorizada o terminal revocada.`);
+    return { success: false, retryable: false, authError: true, status: res.status, error: 'Credencial no autorizada o revocada' };
   }
 
+  const retryAfterMs = parseRetryAfterMs(res.headers?.get?.('retry-after'));
   const errData = await res.json().catch(() => ({}));
+  if (res.status >= 500 || res.status === 429) {
+    reportBackendServiceDegraded({
+      statusCode: res.status,
+      retryAfterMs,
+      service: 'terminal-sync',
+      detail: errData.error || errData.code || `HTTP ${res.status} en heartbeat`,
+      opSeq
+    });
+  }
   return {
     success: false,
     retryable: res.status >= 500 || res.status === 429,
+    rateLimited: res.status === 429,
+    serverError: res.status >= 500,
+    retryAfterMs,
     status: res.status,
     error: errData.error || errData.code || `Error HTTP ${res.status}`
   };
@@ -201,11 +334,13 @@ export async function sendTerminalRegister(payload = {}) {
   const token = await getOrEnrollTerminalToken();
   const installationId = getInstallationId();
   if (!token || !installationId) {
-    return { success: false, retryable: true, status: 0, error: 'Sin credencial de terminal' };
+    return { success: false, retryable: true, isConnectivityError: true, status: 0, error: 'Sin credencial de terminal' };
   }
 
+  const reqSeq = nextLocationRequestSeq();
+  const opSeq = nextBackendOpSeq();
   const syncUrl = getTerminalSyncUrl();
-  const res = await fetch(`${syncUrl}/register`, {
+  const net = await fetchWithTimeout(`${syncUrl}/register`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -215,26 +350,67 @@ export async function sendTerminalRegister(payload = {}) {
     body: JSON.stringify(payload)
   });
 
+  if (net.networkError || !net.response) {
+    return {
+      success: false,
+      retryable: true,
+      isConnectivityError: true,
+      isTimeout: net.timedOut,
+      stalePowerEpoch: net.abortedByPower,
+      status: 0,
+      error: net.error || 'Error temporal de conexión'
+    };
+  }
+
+  const res = net.response;
   if (res.ok) {
-    return { success: true };
+    clearTerminalAuthFailure();
+    reportBackendServiceHealthy({ opSeq, service: 'terminal-sync' });
+    const data = await res.json().catch(() => ({}));
+    if (data && data.officialLocation) {
+      applyOfficialLocationFromServer(data.officialLocation, {
+        serverTimeMs: data.serverTimeMs,
+        requestSeq: reqSeq
+      });
+    }
+    return {
+      success: true,
+      officialLocation: data?.officialLocation || null,
+      locationStatus: data?.locationStatus || null,
+      serverTimeMs: data?.serverTimeMs || null
+    };
   }
 
-  if (res.status === 401) {
-    console.warn('[TerminalIdentity] HTTP 401: Credencial no autorizada al registrar comercio.');
-    return { success: false, retryable: false, status: 401, error: 'Credencial no autorizada' };
+  if (res.status === 401 || res.status === 403) {
+    reportTerminalAuthFailure(res.status, 'Credencial no autorizada o revocada en register');
+    console.warn(`[TerminalIdentity] HTTP ${res.status}: Credencial no autorizada al registrar comercio.`);
+    return { success: false, retryable: false, authError: true, status: res.status, error: 'Credencial no autorizada o revocada' };
   }
 
+  const retryAfterMs = parseRetryAfterMs(res.headers?.get?.('retry-after'));
   const errData = await res.json().catch(() => ({}));
+  if (res.status >= 500 || res.status === 429) {
+    reportBackendServiceDegraded({
+      statusCode: res.status,
+      retryAfterMs,
+      service: 'terminal-sync',
+      detail: errData.error || errData.code || `HTTP ${res.status} en register`,
+      opSeq
+    });
+  }
   return {
     success: false,
     retryable: res.status >= 500 || res.status === 429,
+    rateLimited: res.status === 429,
+    serverError: res.status >= 500,
+    retryAfterMs,
     status: res.status,
     error: errData.error || errData.code || `Error HTTP ${res.status}`
   };
 }
 
 /**
- * Enviar Lote de Métricas de Campaña autenticado a la Edge Function
+ * Enviar Lote de Métricas de Campaña autenticado a la Edge Function (idempotente por eventId)
  */
 export async function sendTerminalEvents(events = []) {
   if (!Array.isArray(events) || events.length === 0) {
@@ -244,11 +420,12 @@ export async function sendTerminalEvents(events = []) {
   const token = await getOrEnrollTerminalToken();
   const installationId = getInstallationId();
   if (!token || !installationId) {
-    return { success: false, retryable: true, status: 0, error: 'Sin credencial de terminal' };
+    return { success: false, retryable: true, isConnectivityError: true, status: 0, error: 'Sin credencial de terminal' };
   }
 
+  const opSeq = nextBackendOpSeq();
   const syncUrl = getTerminalSyncUrl();
-  const res = await fetch(`${syncUrl}/events`, {
+  const net = await fetchWithTimeout(`${syncUrl}/events`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -258,20 +435,49 @@ export async function sendTerminalEvents(events = []) {
     body: JSON.stringify({ events })
   });
 
+  if (net.networkError || !net.response) {
+    return {
+      success: false,
+      retryable: true,
+      isConnectivityError: true,
+      isTimeout: net.timedOut,
+      stalePowerEpoch: net.abortedByPower,
+      status: 0,
+      error: net.error || 'Error temporal de conexión'
+    };
+  }
+
+  const res = net.response;
   if (res.ok) {
+    clearTerminalAuthFailure();
+    reportBackendServiceHealthy({ opSeq, service: 'terminal-sync' });
     const data = await res.json().catch(() => ({}));
     return { success: true, processedCount: data.processedCount || events.length };
   }
 
-  if (res.status === 401) {
-    console.warn('[TerminalIdentity] HTTP 401: Credencial no autorizada al enviar eventos.');
-    return { success: false, retryable: false, status: 401, error: 'Credencial no autorizada' };
+  if (res.status === 401 || res.status === 403) {
+    reportTerminalAuthFailure(res.status, 'Credencial no autorizada o revocada en events');
+    console.warn(`[TerminalIdentity] HTTP ${res.status}: Credencial no autorizada al enviar eventos.`);
+    return { success: false, retryable: false, authError: true, status: res.status, error: 'Credencial no autorizada o revocada' };
   }
 
+  const retryAfterMs = parseRetryAfterMs(res.headers?.get?.('retry-after'));
   const errData = await res.json().catch(() => ({}));
+  if (res.status >= 500 || res.status === 429) {
+    reportBackendServiceDegraded({
+      statusCode: res.status,
+      retryAfterMs,
+      service: 'terminal-sync',
+      detail: errData.error || errData.code || `HTTP ${res.status} en events`,
+      opSeq
+    });
+  }
   return {
     success: false,
     retryable: res.status >= 500 || res.status === 429,
+    rateLimited: res.status === 429,
+    serverError: res.status >= 500,
+    retryAfterMs,
     status: res.status,
     error: errData.error || errData.code || `Error HTTP ${res.status}`
   };

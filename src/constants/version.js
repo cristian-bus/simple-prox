@@ -2,7 +2,7 @@
  * Versión canónica del sistema Simple ProX.
  * Se sincroniza con package.json.
  */
-export const APP_VERSION = '1.3.16';
+export const APP_VERSION = '1.3.17';
 
 /**
  * Obtiene la versión real de la aplicación desde Electron o el fallback canónico.

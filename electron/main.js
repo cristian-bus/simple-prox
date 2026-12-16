@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, shell, safeStorage, dialog } from 'electron';
+import { app, BrowserWindow, ipcMain, shell, safeStorage, dialog, powerMonitor } from 'electron';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -135,6 +135,29 @@ function isSafeExternalUrl(rawUrl) {
       e.preventDefault();
       win.webContents.send('app-close-requested');
     }
+  });
+
+  // Puente liviano de eventos de energía de Windows (suspensión, reanudación, desbloqueo de pantalla)
+  const notifyPowerEvent = (type) => {
+    if (win && !win.isDestroyed() && win.webContents && !win.webContents.isDestroyed()) {
+      win.webContents.send('system-power-event', {
+        type,
+        timestamp: Date.now()
+      });
+    }
+  };
+  const onPowerSuspend = () => notifyPowerEvent('suspend');
+  const onPowerResume = () => notifyPowerEvent('resume');
+  const onPowerUnlock = () => notifyPowerEvent('unlock-screen');
+
+  powerMonitor.on('suspend', onPowerSuspend);
+  powerMonitor.on('resume', onPowerResume);
+  powerMonitor.on('unlock-screen', onPowerUnlock);
+
+  win.on('closed', () => {
+    powerMonitor.removeListener('suspend', onPowerSuspend);
+    powerMonitor.removeListener('resume', onPowerResume);
+    powerMonitor.removeListener('unlock-screen', onPowerUnlock);
   });
 
   ipcMain.handle('get-app-version', () => {

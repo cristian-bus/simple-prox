@@ -404,9 +404,25 @@ export async function restoreCommercialBackup({ backup, storage = null, adminPin
       }
     }
 
-    // 7. Preparar preferencias comerciales preservando la identidad y licencia local
+    // 7. Preparar preferencias comerciales preservando identidad, licencia y ubicación oficial local
     const backupPref = data.preferences || {};
     const isCurrentlyActivated = currentBiz.isActivated === true;
+    let preservedOfficialLoc = null;
+    try {
+      const rawOfficialLoc = effectiveStorage.getItem('kioscoprox_official_location');
+      if (rawOfficialLoc) preservedOfficialLoc = JSON.parse(rawOfficialLoc);
+    } catch (e) {}
+    let preservedProfileLoc = null;
+    try {
+      const rawProfile = effectiveStorage.getItem('kioscoprox_commerce_profile');
+      if (rawProfile) preservedProfileLoc = JSON.parse(rawProfile);
+    } catch (e) {}
+
+    const localProvinceCode = preservedOfficialLoc?.provinceCode || currentBiz.provinceCode || preservedProfileLoc?.provinceCode || backupPref.provinceCode || '';
+    const localProvinceName = preservedOfficialLoc?.provinceName || currentBiz.provinceName || preservedProfileLoc?.provinceName || backupPref.provinceName || '';
+    const localCityCode = preservedOfficialLoc?.cityCode || currentBiz.cityCode || preservedProfileLoc?.cityCode || backupPref.cityCode || '';
+    const localCityName = preservedOfficialLoc?.cityName || currentBiz.cityName || preservedProfileLoc?.cityName || backupPref.cityName || '';
+
     const finalBusinessConfig = {
       ...backupPref,
       isActivated: isCurrentlyActivated,
@@ -414,6 +430,10 @@ export async function restoreCommercialBackup({ backup, storage = null, adminPin
       installationId: localInstallationId,
       licenseKey: localLicenseKey,
       plan: localPlan,
+      provinceCode: localProvinceCode,
+      provinceName: localProvinceName,
+      cityCode: localCityCode,
+      cityName: localCityName,
       isOnboarded: true
     };
 

@@ -55,5 +55,11 @@ contextBridge.exposeInMainWorld('api', {
     const handler = (event, err) => callback(err);
     ipcRenderer.on('update-error', handler);
     return () => ipcRenderer.removeListener('update-error', handler);
+  },
+  // Eventos de energía del SO (suspensión / reanudación / desbloqueo) para reconectividad automática
+  onSystemPowerEvent: (callback) => {
+    const handler = (event, payload) => callback(payload);
+    ipcRenderer.on('system-power-event', handler);
+    return () => ipcRenderer.removeListener('system-power-event', handler);
   }
 });

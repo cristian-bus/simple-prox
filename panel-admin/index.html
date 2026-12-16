@@ -3965,6 +3965,25 @@
           </div>
         </div>
 
+        <div class="form-row" style="margin-bottom: 10px;">
+          <div class="form-group" style="margin-bottom: 0;">
+            <label style="font-size: 12px; font-weight: 600; color: #cbd5e1; margin-bottom: 6px; display: block;">Provincia (Ubicación Oficial) *</label>
+            <select id="form-merchant-province" class="form-control" style="height: 40px; font-size: 13px;" onchange="populateMerchantEditCityOptions()">
+              <option value="">Seleccionar provincia...</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label style="font-size: 12px; font-weight: 600; color: #cbd5e1; margin-bottom: 6px; display: block;">Ciudad / Localidad (Ubicación Oficial) *</label>
+            <select id="form-merchant-city" class="form-control" style="height: 40px; font-size: 13px;">
+              <option value="">Seleccionar localidad...</option>
+            </select>
+          </div>
+        </div>
+        <div style="margin-bottom: 16px; padding: 9px 12px; background: rgba(59, 130, 246, 0.1); border: 1px solid rgba(59, 130, 246, 0.28); border-radius: 8px; font-size: 11.5px; color: #93c5fd; display: flex; align-items: flex-start; gap: 8px;">
+          <i data-lucide="info" style="width: 15px; height: 15px; flex-shrink: 0; margin-top: 1px;"></i>
+          <span>La ubicación oficial determina las campañas publicitarias B2B que recibirá este comercio y se sincronizará automáticamente con su POS.</span>
+        </div>
+
         <div class="form-group" style="margin-bottom: 22px;">
           <label style="font-size: 12px; font-weight: 600; color: #cbd5e1; margin-bottom: 6px; display: block;">Instalado por (Técnico / Instalador)</label>
           <div style="position: relative;">
@@ -8215,6 +8234,61 @@
         lucide.createIcons();
       }
 
+    function populateMerchantEditProvinceOptions(selectedProvCode = '') {
+      const provSelect = document.getElementById('form-merchant-province');
+      if (!provSelect || typeof ARGENTINA_GEO_PROVINCE_NAMES === 'undefined') return;
+      provSelect.innerHTML = '<option value="">— Sin especificar —</option>';
+      Object.entries(ARGENTINA_GEO_PROVINCE_NAMES).forEach(([code, name]) => {
+        const opt = document.createElement('option');
+        opt.value = code;
+        opt.textContent = name;
+        provSelect.appendChild(opt);
+      });
+      if (selectedProvCode && ARGENTINA_GEO_PROVINCE_NAMES[selectedProvCode]) {
+        provSelect.value = selectedProvCode;
+      } else {
+        provSelect.value = '';
+      }
+    }
+
+    function populateMerchantEditCityOptions(selectedCityCode = '', selectedCityName = '') {
+      const provSelect = document.getElementById('form-merchant-province');
+      const citySelect = document.getElementById('form-merchant-city');
+      if (!provSelect || !citySelect) return;
+
+      const provCode = provSelect.value;
+      const cities = provCode
+        ? (typeof getCanonicalCitiesForProvince === 'function'
+            ? getCanonicalCitiesForProvince(provCode)
+            : ((typeof ARGENTINA_GEO_CITIES !== 'undefined' && ARGENTINA_GEO_CITIES[provCode]) ? ARGENTINA_GEO_CITIES[provCode] : []))
+        : [];
+
+      if (!provCode || !Array.isArray(cities) || cities.length === 0) {
+        citySelect.innerHTML = '<option value="">— Seleccioná primero una provincia —</option>';
+        citySelect.disabled = true;
+        return;
+      }
+
+      citySelect.innerHTML = '';
+      cities.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c.code;
+        opt.textContent = c.name;
+        citySelect.appendChild(opt);
+      });
+      citySelect.disabled = false;
+
+      if (selectedCityCode && cities.some(c => c.code === selectedCityCode)) {
+        citySelect.value = selectedCityCode;
+      } else if (selectedCityName) {
+        const normTarget = selectedCityName.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+        const found = cities.find(c => c.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim() === normTarget);
+        citySelect.value = found ? found.code : cities[0].code;
+      } else {
+        citySelect.value = cities[0].code;
+      }
+    }
+
     function openEditMerchantModal(id) {
       const m = merchantsList.find(x => x.id === id);
       if (!m) return;
@@ -8225,6 +8299,22 @@
       document.getElementById('form-merchant-plan').value = (m.plan || '').toLowerCase() === 'pro' ? 'Pro' : 'Básico';
       document.getElementById('form-merchant-address').value = m.address || '';
       document.getElementById('form-merchant-installer').value = m.installer || '';
+
+      let resolvedProvCode = (m.province_code || '').trim().toUpperCase();
+      if ((!resolvedProvCode || !ARGENTINA_GEO_PROVINCE_NAMES[resolvedProvCode]) && m.province_name) {
+        const normP = m.province_name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+        const entry = Object.entries(ARGENTINA_GEO_PROVINCE_NAMES).find(([, n]) => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim() === normP);
+        if (entry) resolvedProvCode = entry[0];
+      }
+      populateMerchantEditProvinceOptions(resolvedProvCode);
+      populateMerchantEditCityOptions((m.city_code || '').trim().toUpperCase(), m.city_name || m.city || '');
+
+      const formEl = document.getElementById('merchant-form');
+      if (formEl) {
+        formEl.dataset.origProvinceCode = resolvedProvCode || '';
+        formEl.dataset.origCityCode = (document.getElementById('form-merchant-city')?.value || '').trim().toUpperCase();
+      }
+
       document.getElementById('merchant-modal').classList.remove('hidden');
       lucide.createIcons();
     }
@@ -8236,7 +8326,19 @@
     async function handleSaveMerchant(e) {
       e.preventDefault();
       const id = document.getElementById('form-merchant-id').value;
-      if (!id) return;
+      if (!id) return { ok: false, reason: 'missing_id' };
+
+      const token = await getValidAdminToken();
+      if (!token) {
+        alert('Sesión administrativa requerida. Iniciá sesión como administrador para modificar comercios.');
+        return { ok: false, reason: 'no_auth' };
+      }
+
+      const provCode = (document.getElementById('form-merchant-province')?.value || '').trim().toUpperCase();
+      const cityCode = (document.getElementById('form-merchant-city')?.value || '').trim().toUpperCase();
+      const formEl = document.getElementById('merchant-form');
+      const origProvCode = (formEl?.dataset?.origProvinceCode || '').trim().toUpperCase();
+      const origCityCode = (formEl?.dataset?.origCityCode || '').trim().toUpperCase();
 
       const updatedData = {
         name: document.getElementById('form-merchant-name').value.trim(),
@@ -8246,34 +8348,75 @@
         installer: document.getElementById('form-merchant-installer').value.trim()
       };
 
-      merchantsList = merchantsList.map(m => m.id === id ? { ...m, ...updatedData } : m);
-      populateMerchantInstallerOptions();
-      filterMerchants();
-      closeMerchantModal();
+      const locationChanged = (provCode !== origProvCode) || (cityCode !== origCityCode);
+      if (provCode || cityCode) {
+        const canonicalProvName = (typeof ARGENTINA_GEO_PROVINCE_NAMES !== 'undefined') ? ARGENTINA_GEO_PROVINCE_NAMES[provCode] : null;
+        const allowedCities = provCode && typeof getCanonicalCitiesForProvince === 'function'
+          ? getCanonicalCitiesForProvince(provCode)
+          : [];
+        const matchedCity = allowedCities.find(c => c.code === cityCode);
 
-      const config = JSON.parse(localStorage.getItem('kioscoprox_ad_config') || '{}');
-      const supabaseUrl = config.supabaseUrl || config.apiUrl;
-      const supabaseKey = config.supabaseKey || config.apiKey;
-      if (supabaseUrl && supabaseKey) {
-        try {
-          const baseUrl = supabaseUrl.replace(/\/$/, '');
-          const endpoint = baseUrl.includes('/rest/v1') 
-            ? `${baseUrl}/merchants?id=eq.${id}` 
-            : `${baseUrl}/rest/v1/merchants?id=eq.${id}`;
-
-          await fetch(endpoint, {
-            method: 'PATCH',
-            headers: {
-              'apikey': supabaseKey,
-              'Authorization': `Bearer ${typeof authSession !== 'undefined' && authSession ? authSession.access_token : supabaseKey}`,
-              'Content-Type': 'application/json',
-              'Prefer': 'return=minimal'
-            },
-            body: JSON.stringify(updatedData)
-          });
-        } catch(err) {
-          console.warn('Error al actualizar comercio en Supabase:', err);
+        if (!canonicalProvName || !matchedCity) {
+          alert('Seleccioná una provincia y una localidad válidas y coherentes entre sí.');
+          return { ok: false, reason: 'invalid_location' };
         }
+
+        if (locationChanged) {
+          const origProvName = (origProvCode && ARGENTINA_GEO_PROVINCE_NAMES[origProvCode]) || 'Sin especificar';
+          const confirmMsg = `¿Confirmás cambiar la ubicación oficial de "${updatedData.name}"?\n\n` +
+            `Nueva ubicación: ${matchedCity.name}, ${canonicalProvName} (${provCode} / ${matchedCity.code})\n` +
+            `Ubicación anterior: ${origProvName}${origCityCode ? ' (' + origCityCode + ')' : ''}\n\n` +
+            `Este cambio determina las campañas publicitarias B2B que recibirá el comercio y se sincronizará con su POS.`;
+          if (!confirm(confirmMsg)) {
+            return { ok: false, reason: 'cancelled' };
+          }
+        }
+
+        updatedData.province_code = provCode;
+        updatedData.province_name = canonicalProvName;
+        updatedData.city_code = matchedCity.code;
+        updatedData.city_name = matchedCity.name;
+        updatedData.city = matchedCity.name;
+      }
+
+      const { supabaseUrl, supabaseKey, baseUrl } = getSupabaseConfig();
+      if (!supabaseUrl || !supabaseKey || String(supabaseKey).includes('EXAMPLE') || String(supabaseKey).includes('...')) {
+        alert('Configuración de Supabase incompleta. No se pudo actualizar el comercio.');
+        return { ok: false, reason: 'no_config' };
+      }
+
+      try {
+        const endpoint = baseUrl.includes('/rest/v1')
+          ? `${baseUrl}/merchants?id=eq.${encodeURIComponent(id)}`
+          : `${baseUrl}/rest/v1/merchants?id=eq.${encodeURIComponent(id)}`;
+
+        const res = await fetch(endpoint, {
+          method: 'PATCH',
+          headers: {
+            'apikey': supabaseKey,
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json',
+            'Prefer': 'return=minimal'
+          },
+          body: JSON.stringify(updatedData)
+        });
+
+        if (!res.ok) {
+          const errText = await res.text().catch(() => '');
+          alert(`❌ No se pudo actualizar el comercio en Supabase (HTTP ${res.status}): ${errText || 'Permisos insuficientes o error del servidor.'}`);
+          return { ok: false, reason: (res.status === 401 || res.status === 403) ? 'no_auth' : 'http_error', status: res.status };
+        }
+
+        merchantsList = merchantsList.map(m => m.id === id ? { ...m, ...updatedData } : m);
+        populateMerchantGeoOptions();
+        populateMerchantInstallerOptions();
+        filterMerchants();
+        closeMerchantModal();
+        return { ok: true, locationChanged };
+      } catch(err) {
+        console.warn('Error al actualizar comercio en Supabase:', err);
+        alert('❌ Error de red al actualizar comercio en Supabase.');
+        return { ok: false, reason: 'network_error' };
       }
     }
 
