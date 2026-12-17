@@ -29,23 +29,29 @@ export { isValidProLicense };
 
 
 export const useKiosco = () => {
-  // Demo data fallback generator
-  const demoFallback = useMemo(() => generate5MonthsDemoData(), []);
+  // Generación perezosa de datos demo: se invoca como máximo una vez por inicialización y solo si falta algún dataset
+  const demoFallbackRef = useRef(null);
+  const getDemoFallback = () => {
+    if (!demoFallbackRef.current) {
+      demoFallbackRef.current = generate5MonthsDemoData();
+    }
+    return demoFallbackRef.current;
+  };
 
   // Inicialización de estados desde localStorage o defaults demo (5 meses)
   const [products, setProducts] = useState(() => {
     const saved = localStorage.getItem(KEYS.PRODUCTS);
-    return saved ? JSON.parse(saved) : demoFallback.products;
+    return saved ? JSON.parse(saved) : getDemoFallback().products;
   });
 
   const [sales, setSales] = useState(() => {
     const saved = localStorage.getItem(KEYS.SALES);
-    return saved ? JSON.parse(saved) : demoFallback.sales;
+    return saved ? JSON.parse(saved) : getDemoFallback().sales;
   });
 
   const [purchases, setPurchases] = useState(() => {
     const saved = localStorage.getItem(KEYS.PURCHASES);
-    return saved ? JSON.parse(saved) : demoFallback.purchases;
+    return saved ? JSON.parse(saved) : getDemoFallback().purchases;
   });
 
   const [users, setUsers] = useState(() => {
@@ -57,7 +63,7 @@ export const useKiosco = () => {
 
   const [clients, setClients] = useState(() => {
     const saved = localStorage.getItem(KEYS.CLIENTS);
-    return saved ? JSON.parse(saved) : demoFallback.clients;
+    return saved ? JSON.parse(saved) : getDemoFallback().clients;
   });
 
   const [caja, setCaja] = useState(() => {
@@ -73,17 +79,25 @@ export const useKiosco = () => {
 
   const [shifts, setShifts] = useState(() => {
     const saved = localStorage.getItem(KEYS.SHIFTS);
-    return saved ? JSON.parse(saved) : demoFallback.shifts;
+    return saved ? JSON.parse(saved) : getDemoFallback().shifts;
   });
 
   const [categoryTree, setCategoryTree] = useState(() => {
     const saved = localStorage.getItem(KEYS.CATEGORIES);
-    return saved && Object.keys(JSON.parse(saved)).length > 0 ? JSON.parse(saved) : demoFallback.categoryTree;
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (Object.keys(parsed).length > 0) return parsed;
+    }
+    return getDemoFallback().categoryTree;
   });
 
   const [suppliers, setSuppliers] = useState(() => {
     const saved = localStorage.getItem(KEYS.SUPPLIERS);
-    return saved && JSON.parse(saved).length > 0 ? JSON.parse(saved) : demoFallback.suppliers;
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (parsed.length > 0) return parsed;
+    }
+    return getDemoFallback().suppliers;
   });
 
   const [businessConfig, setBusinessConfig] = useState(() => {

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, Suspense } from 'react';
 import { 
   X, 
   MessageCircle, 
@@ -9,10 +9,63 @@ import {
   Package,
   Truck,
   Calendar,
-  Copy
+  Copy,
+  QrCode
 } from 'lucide-react';
 import { calculateDiscount, formatVigenciaText } from '../utils/b2bUtils';
 import { ShoppingCart, Plus } from 'lucide-react';
+import {
+  buildOfferWhatsAppQrData,
+  getOfferQrSignature,
+  isCampaignEligibleForQr
+} from '../utils/whatsappQrHelper';
+
+const LazyWhatsAppQrModal = React.lazy(() => import('./WhatsAppQrModal'));
+
+class QrModalErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  componentDidCatch(error) {
+    console.error('[OfertaDetailModal] Error cargando modal QR:', error);
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => { e.stopPropagation(); this.props.onClose?.(); }}
+          style={{
+            position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.65)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10020, padding: '20px'
+          }}
+        >
+          <div onClick={(e) => e.stopPropagation()} style={{
+            backgroundColor: '#FFFFFF', maxWidth: '400px', width: '100%', borderRadius: '14px',
+            padding: '20px', textAlign: 'center', border: '1px solid #E2E8F0', color: '#0F172A'
+          }}>
+            <p style={{ margin: '0 0 14px 0', fontSize: '14px', fontWeight: 600 }}>
+              No se pudo cargar el generador de código QR. Podés usar el botón habitual de WhatsApp.
+            </p>
+            <button
+              type="button"
+              onClick={() => this.props.onClose?.()}
+              style={{ padding: '8px 18px', backgroundColor: '#0F172A', color: '#FFFFFF', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 600 }}
+            >
+              Cerrar
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 export function OfertaDetailModal({
   isOpen,
@@ -23,6 +76,27 @@ export function OfertaDetailModal({
   cartQty = 0
 }) {
   const [copied, setCopied] = useState(false);
+  const [isQrOpen, setIsQrOpen] = useState(false);
+
+  const offerQrSignature = useMemo(() => getOfferQrSignature(campaign), [campaign]);
+  const offerQrData = useMemo(
+    () => (isQrOpen && isOpen && campaign ? buildOfferWhatsAppQrData(campaign) : null),
+    [isQrOpen, isOpen, campaign]
+  );
+
+  const handleCloseQr = useCallback(() => {
+    setIsQrOpen(false);
+  }, []);
+
+  const checkOfferStillEligible = useCallback(() => {
+    return Boolean(isOpen && campaign && isCampaignEligibleForQr(campaign));
+  }, [isOpen, campaign]);
+
+  useEffect(() => {
+    if (!isOpen || !campaign) {
+      setIsQrOpen(false);
+    }
+  }, [isOpen, campaign]);
 
   if (!isOpen || !campaign) return null;
 
@@ -299,12 +373,14 @@ export function OfertaDetailModal({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: '10px'
+          flexWrap: 'wrap',
+          gap: '8px'
         }}>
           <button
+            type="button"
             onClick={onClose}
             style={{
-              padding: '8px 16px',
+              padding: '8px 14px',
               backgroundColor: '#FFFFFF',
               border: '1px solid #E2E8F0',
               borderRadius: '8px',
@@ -319,9 +395,10 @@ export function OfertaDetailModal({
 
           {onAddToCart && (
             <button
+              type="button"
               onClick={() => onAddToCart(campaign)}
               style={{
-                padding: '10px 16px',
+                padding: '9px 14px',
                 backgroundColor: cartQty > 0 ? '#EFF6FF' : '#FFFFFF',
                 border: `1px solid ${cartQty > 0 ? '#BFDBFE' : '#CBD5E1'}`,
                 borderRadius: '8px',
@@ -341,10 +418,38 @@ export function OfertaDetailModal({
           )}
 
           <button
+            type="button"
+            onClick={() => setIsQrOpen(true)}
+            title="Mostrar código QR para abrir esta oferta en WhatsApp desde tu celular"
+            style={{
+              padding: '9px 14px',
+              backgroundColor: '#FFFFFF',
+              border: '1px solid #CBD5E1',
+              borderRadius: '8px',
+              color: '#0F172A',
+              fontSize: '13px',
+              fontWeight: 600,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '6px',
+              cursor: 'pointer',
+              transition: 'all 0.15s ease'
+            }}
+            onMouseEnter={e => { e.currentTarget.style.backgroundColor = '#F1F5F9'; }}
+            onMouseLeave={e => { e.currentTarget.style.backgroundColor = '#FFFFFF'; }}
+          >
+            <QrCode size={15} color="#059669" />
+            <span>Contactar desde mi celular</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => onWhatsAppClick(campaign)}
             style={{
               flex: 1,
-              padding: '10px 18px',
+              minWidth: '165px',
+              padding: '10px 16px',
               backgroundColor: '#10B981',
               border: 'none',
               borderRadius: '8px',
@@ -368,6 +473,37 @@ export function OfertaDetailModal({
         </div>
 
       </div>
+
+      {isQrOpen && (
+        <QrModalErrorBoundary onClose={handleCloseQr}>
+          <Suspense
+            fallback={(
+              <div
+                onClick={(e) => { e.stopPropagation(); handleCloseQr(); }}
+                style={{
+                  position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.55)',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10020
+                }}
+              >
+                <div style={{
+                  backgroundColor: '#FFFFFF', padding: '16px 24px', borderRadius: '12px',
+                  fontSize: '13px', fontWeight: 600, color: '#0F172A', boxShadow: '0 10px 25px rgba(0,0,0,0.2)'
+                }}>
+                  Preparando código QR...
+                </div>
+              </div>
+            )}
+          >
+            <LazyWhatsAppQrModal
+              isOpen={isQrOpen}
+              onClose={handleCloseQr}
+              qrData={offerQrData}
+              contentSignature={offerQrSignature}
+              checkStillEligible={checkOfferStillEligible}
+            />
+          </Suspense>
+        </QrModalErrorBoundary>
+      )}
     </div>
   );
 }

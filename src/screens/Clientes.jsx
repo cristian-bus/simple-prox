@@ -1,7 +1,6 @@
 // src/screens/Clientes.jsx
 import React, { useState, useRef } from 'react';
 import { Search, UserPlus, Upload, Download, DollarSign, Users, X, Edit2, Trash2, Filter, MessageCircle, Receipt } from 'lucide-react';
-import * as xlsx from 'xlsx';
 
 const formatCur = (num) => `$ ${num.toLocaleString('es-AR')}`;
 
@@ -46,6 +45,7 @@ const Clientes = ({ kiosco }) => {
 
   // Import / Export state
   const fileInputRef = useRef(null);
+  const excelBusyRef = useRef(false);
   const [importPreview, setImportPreview] = useState(null);
   const [feedbackModal, setFeedbackModal] = useState(null);
 
@@ -72,7 +72,9 @@ const Clientes = ({ kiosco }) => {
   const [selectedClientForDetail, setSelectedClientForDetail] = useState(null);
 
   // Exportar Clientes a Excel (.xlsx)
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
+    if (excelBusyRef.current) return;
+    excelBusyRef.current = true;
     try {
       const commercialClients = (clients || []).filter(c => c.id !== 1);
       if (commercialClients.length === 0) {
@@ -84,6 +86,7 @@ const Clientes = ({ kiosco }) => {
         return;
       }
 
+      const xlsx = await import('xlsx');
       const exportData = commercialClients.map(c => ({
         'Nombre': c.name || '',
         'CUIT/DNI': c.cuit && c.cuit !== 'Consumidor Final' ? c.cuit : '',
@@ -109,6 +112,8 @@ const Clientes = ({ kiosco }) => {
         title: 'Error de Exportación',
         message: 'Ocurrió un error al intentar generar el archivo Excel.'
       });
+    } finally {
+      excelBusyRef.current = false;
     }
   };
 
@@ -116,10 +121,16 @@ const Clientes = ({ kiosco }) => {
   const handleFileUpload = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (excelBusyRef.current) {
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+    excelBusyRef.current = true;
 
     const reader = new FileReader();
-    reader.onload = (evt) => {
+    reader.onload = async (evt) => {
       try {
+        const xlsx = await import('xlsx');
         const bstr = evt.target.result;
         const workbook = xlsx.read(bstr, { type: 'binary' });
         const wsname = workbook.SheetNames[0];
@@ -216,8 +227,18 @@ const Clientes = ({ kiosco }) => {
           message: 'No se pudo leer el archivo. Asegúrate de que sea un archivo Excel (.xlsx, .xls) o CSV válido.'
         });
       } finally {
+        excelBusyRef.current = false;
         if (fileInputRef.current) fileInputRef.current.value = '';
       }
+    };
+    reader.onerror = () => {
+      excelBusyRef.current = false;
+      setFeedbackModal({
+        type: 'error',
+        title: 'Error de Lectura',
+        message: 'No se pudo leer el archivo. Asegúrate de que sea un archivo Excel (.xlsx, .xls) o CSV válido.'
+      });
+      if (fileInputRef.current) fileInputRef.current.value = '';
     };
     reader.readAsBinaryString(file);
   };

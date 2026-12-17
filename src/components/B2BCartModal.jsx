@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, Suspense } from 'react';
 import { 
   ShoppingCart, 
   Trash2, 
@@ -10,10 +10,63 @@ import {
   Building2, 
   MessageCircle, 
   ArrowRight,
-  Package
+  Package,
+  QrCode
 } from 'lucide-react';
 import { groupB2BCartBySupplier, formatB2BOrderMessage } from '../utils/b2bOrderFormatter';
 import { buildWhatsAppUrl } from '../services/adSyncEngine';
+import {
+  buildCartGroupWhatsAppQrData,
+  getCartGroupQrSignature,
+  isCampaignEligibleForQr
+} from '../utils/whatsappQrHelper';
+
+const LazyWhatsAppQrModal = React.lazy(() => import('./WhatsAppQrModal'));
+
+class CartQrModalErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  componentDidCatch(error) {
+    console.error('[B2BCartModal] Error cargando modal QR:', error);
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => { e.stopPropagation(); this.props.onClose?.(); }}
+          style={{
+            position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.65)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10020, padding: '20px'
+          }}
+        >
+          <div onClick={(e) => e.stopPropagation()} style={{
+            backgroundColor: '#FFFFFF', maxWidth: '400px', width: '100%', borderRadius: '14px',
+            padding: '20px', textAlign: 'center', border: '1px solid #E2E8F0', color: '#0F172A'
+          }}>
+            <p style={{ margin: '0 0 14px 0', fontSize: '14px', fontWeight: 600 }}>
+              No se pudo cargar el generador de código QR. Tu pedido permanece intacto y podés usar el botón habitual de WhatsApp.
+            </p>
+            <button
+              type="button"
+              onClick={() => this.props.onClose?.()}
+              style={{ padding: '8px 18px', backgroundColor: '#0F172A', color: '#FFFFFF', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 600 }}
+            >
+              Cerrar
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 export default function B2BCartModal({ 
   isOpen, 
@@ -24,26 +77,54 @@ export default function B2BCartModal({
   onClearCart,
   storeData = {}
 }) {
-  if (!isOpen) return null;
-
   // Agrupar items por mayorista
   const supplierGroups = useMemo(() => {
     return groupB2BCartBySupplier(cartItems);
   }, [cartItems]);
 
   const [activeSupplierIndex, setActiveSupplierIndex] = useState(0);
+  const [isQrOpen, setIsQrOpen] = useState(false);
 
   // Asegurarse de que el índice seleccionado sea válido
   const validIndex = activeSupplierIndex < supplierGroups.length ? activeSupplierIndex : 0;
   const currentGroup = supplierGroups[validIndex] || null;
 
+  const cartQrSignature = useMemo(
+    () => getCartGroupQrSignature(currentGroup, storeData),
+    [currentGroup, storeData]
+  );
+
+  const cartQrData = useMemo(
+    () => (isQrOpen && isOpen && currentGroup ? buildCartGroupWhatsAppQrData(currentGroup, storeData) : null),
+    [isQrOpen, isOpen, currentGroup, storeData]
+  );
+
+  const handleCloseQr = useCallback(() => {
+    setIsQrOpen(false);
+  }, []);
+
+  const checkCartGroupStillEligible = useCallback(() => {
+    if (!isOpen || !currentGroup || !Array.isArray(currentGroup.items) || currentGroup.items.length === 0) {
+      return false;
+    }
+    return currentGroup.items.every((it) => !it?.campaign || isCampaignEligibleForQr(it.campaign));
+  }, [isOpen, currentGroup]);
+
+  useEffect(() => {
+    if (!isOpen || !currentGroup) {
+      setIsQrOpen(false);
+    }
+  }, [isOpen, currentGroup]);
+
   const totalCartUnits = useMemo(() => {
-    return cartItems.reduce((acc, it) => acc + (it.qty || 0), 0);
+    return (cartItems || []).reduce((acc, it) => acc + (it.qty || 0), 0);
   }, [cartItems]);
 
   const totalCartMoney = useMemo(() => {
-    return cartItems.reduce((acc, it) => acc + ((Number(it.campaign?.price) || 0) * (it.qty || 0)), 0);
+    return (cartItems || []).reduce((acc, it) => acc + ((Number(it.campaign?.price) || 0) * (it.qty || 0)), 0);
   }, [cartItems]);
+
+  if (!isOpen) return null;
 
   const handleSendWhatsApp = (group) => {
     if (!group || !group.whatsappNumber) {
@@ -468,13 +549,14 @@ export default function B2BCartModal({
         {/* Footer del Modal con Total y CTA WhatsApp */}
         {currentGroup && (
           <div style={{
-            padding: '16px 24px',
+            padding: '14px 20px',
             backgroundColor: '#F8FAFC',
             borderTop: '1px solid #E2E8F0',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            gap: '16px'
+            flexWrap: 'wrap',
+            gap: '12px'
           }}>
             <div>
               <span style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.4px', color: '#64748B', fontWeight: 600, display: 'block' }}>
@@ -485,12 +567,12 @@ export default function B2BCartModal({
               </span>
             </div>
 
-            <div style={{ display: 'flex', gap: '10px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
               <button
                 type="button"
                 onClick={onClose}
                 style={{
-                  padding: '10px 18px',
+                  padding: '9px 14px',
                   backgroundColor: '#FFFFFF',
                   border: '1px solid #E2E8F0',
                   borderRadius: '10px',
@@ -505,19 +587,41 @@ export default function B2BCartModal({
 
               <button
                 type="button"
+                onClick={() => setIsQrOpen(true)}
+                title={`Mostrar código QR para enviar el pedido de ${currentGroup.supplierName} desde tu celular`}
+                style={{
+                  padding: '9px 14px',
+                  backgroundColor: '#FFFFFF',
+                  border: '1px solid #CBD5E1',
+                  borderRadius: '10px',
+                  color: '#0F172A',
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '7px'
+                }}
+              >
+                <QrCode size={16} color="#059669" />
+                <span>Enviar pedido desde mi celular</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => handleSendWhatsApp(currentGroup)}
                 style={{
-                  padding: '10px 22px',
+                  padding: '10px 18px',
                   backgroundColor: '#10B981',
                   border: 'none',
                   borderRadius: '10px',
                   color: '#FFFFFF',
-                  fontSize: '13.5px',
+                  fontSize: '13px',
                   fontWeight: 700,
                   cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '8px',
+                  gap: '7px',
                   boxShadow: '0 4px 12px rgba(16, 185, 129, 0.3)'
                 }}
               >
@@ -528,6 +632,37 @@ export default function B2BCartModal({
           </div>
         )}
       </div>
+
+      {isQrOpen && (
+        <CartQrModalErrorBoundary onClose={handleCloseQr}>
+          <Suspense
+            fallback={(
+              <div
+                onClick={(e) => { e.stopPropagation(); handleCloseQr(); }}
+                style={{
+                  position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.55)',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10020
+                }}
+              >
+                <div style={{
+                  backgroundColor: '#FFFFFF', padding: '16px 24px', borderRadius: '12px',
+                  fontSize: '13px', fontWeight: 600, color: '#0F172A', boxShadow: '0 10px 25px rgba(0,0,0,0.2)'
+                }}>
+                  Preparando código QR...
+                </div>
+              </div>
+            )}
+          >
+            <LazyWhatsAppQrModal
+              isOpen={isQrOpen}
+              onClose={handleCloseQr}
+              qrData={cartQrData}
+              contentSignature={cartQrSignature}
+              checkStillEligible={checkCartGroupStillEligible}
+            />
+          </Suspense>
+        </CartQrModalErrorBoundary>
+      )}
     </div>
   );
 }

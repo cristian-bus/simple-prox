@@ -1,7 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Search, Filter, Download, Upload, Package, MoreHorizontal, ArrowLeft, Shuffle, Settings, Save, X, Edit2, Trash2, Plus, ChevronLeft, ChevronRight, RotateCcw, AlertTriangle, Bell, Eye, ChevronDown, Smile, CheckCircle2 } from 'lucide-react';
 import { NICHES } from '../utils/mockData';
-import * as xlsx from 'xlsx';
 import { getProductLimitForPlan, isProPlan } from '../utils/planLimits';
 import { isPetshopBusinessType, isLibreriaBusinessType } from '../utils/businessTypes';
 import { formatQuantityWithUnit, getPriceUnitFormHint, getUnitShortLabel, isDecimalStockUnit } from '../utils/unitFormat';
@@ -229,36 +228,55 @@ const Productos = ({ kiosco }) => {
       .slice(0, 20);
   }, [topSellers, topSellersTab, hasServices]);
 
-  const handleExportExcel = () => {
-    const exportData = products.map(p => ({
-      'Nombre': p.name || '',
-      'Código/SKU': p.code || p.sku || '',
-      'Marca': p.brand || '',
-      'Costo': p.cost || 0,
-      'Margen (%)': p.margin || 0,
-      'Precio Final': p.price || p.priceFinal || 0,
-      'Stock': p.stock || 0,
-      'Stock Alerta': p.stockAlert || 0,
-      'Categoría': (p.isCombo ? 'Combos - ' : '') + (p.category || ''),
-      'Subcategoría': p.subcategory || '',
-      'Proveedor': p.supplierId || '',
-      'Tipo de Unidad': p.unitType || 'Unitario'
-    }));
+  const excelBusyRef = useRef(false);
 
-    const worksheet = xlsx.utils.json_to_sheet(exportData);
-    const workbook = xlsx.utils.book_new();
-    xlsx.utils.book_append_sheet(workbook, worksheet, "Productos");
-    
-    xlsx.writeFile(workbook, "Inventario_Simple_ProX.xls", { bookType: 'biff8' });
+  const handleExportExcel = async () => {
+    if (excelBusyRef.current) return;
+    excelBusyRef.current = true;
+    try {
+      const xlsx = await import('xlsx');
+      const exportData = products.map(p => ({
+        'Nombre': p.name || '',
+        'Código/SKU': p.code || p.sku || '',
+        'Marca': p.brand || '',
+        'Costo': p.cost || 0,
+        'Margen (%)': p.margin || 0,
+        'Precio Final': p.price || p.priceFinal || 0,
+        'Stock': p.stock || 0,
+        'Stock Alerta': p.stockAlert || 0,
+        'Categoría': (p.isCombo ? 'Combos - ' : '') + (p.category || ''),
+        'Subcategoría': p.subcategory || '',
+        'Proveedor': p.supplierId || '',
+        'Tipo de Unidad': p.unitType || 'Unitario'
+      }));
+
+      const worksheet = xlsx.utils.json_to_sheet(exportData);
+      const workbook = xlsx.utils.book_new();
+      xlsx.utils.book_append_sheet(workbook, worksheet, "Productos");
+      
+      xlsx.writeFile(workbook, "Inventario_Simple_ProX.xls", { bookType: 'biff8' });
+    } catch (error) {
+      console.error('Error al exportar Excel de productos:', error);
+      setAlertMessage("Error al generar el archivo Excel. Intenta nuevamente.");
+      setShowAlert(true);
+    } finally {
+      excelBusyRef.current = false;
+    }
   };
 
   const handleFileUpload = (e) => {
     const file = e.target.files[0];
     if (!file) return;
+    if (excelBusyRef.current) {
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+    excelBusyRef.current = true;
 
     const reader = new FileReader();
-    reader.onload = (evt) => {
+    reader.onload = async (evt) => {
       try {
+        const xlsx = await import('xlsx');
         const bstr = evt.target.result;
         const workbook = xlsx.read(bstr, { type: 'binary' });
         const wsname = workbook.SheetNames[0];
@@ -295,7 +313,15 @@ const Productos = ({ kiosco }) => {
       } catch (error) {
         setAlertMessage("Error al leer el archivo Excel. Asegúrate de que el formato sea correcto.");
         setShowAlert(true);
+      } finally {
+        excelBusyRef.current = false;
+        if (fileInputRef.current) fileInputRef.current.value = '';
       }
+    };
+    reader.onerror = () => {
+      excelBusyRef.current = false;
+      setAlertMessage("Error al leer el archivo Excel. Asegúrate de que el formato sea correcto.");
+      setShowAlert(true);
       if (fileInputRef.current) fileInputRef.current.value = '';
     };
     reader.readAsBinaryString(file);

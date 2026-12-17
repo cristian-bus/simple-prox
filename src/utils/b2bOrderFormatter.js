@@ -64,10 +64,10 @@ export function formatB2BOrderMessage(supplierGroup, storeData = {}) {
   const phone = storeData.phone ? `\n📞 Tel: ${storeData.phone}` : '';
 
   let text = `📦 *NUEVO PEDIDO MAYORISTA*\n`;
-  text += `───────────────────────\n`;
+  text += `---\n`;
   text += `🏢 *Para:* ${supplierName}\n`;
   text += `🏪 *De:* ${storeName}${city}${address}${phone}\n`;
-  text += `───────────────────────\n\n`;
+  text += `---\n\n`;
   text += `*DETALLE DE PRODUCTOS:*\n`;
 
   items.forEach((item, index) => {
@@ -80,10 +80,10 @@ export function formatB2BOrderMessage(supplierGroup, storeData = {}) {
     text += `   ↳ Cantidad: *${item.qty} u.* x $${priceUnit.toLocaleString('es-AR')} = *$${itemTotal.toLocaleString('es-AR')}*\n`;
   });
 
-  text += `\n───────────────────────\n`;
+  text += `\n---\n`;
   text += `📊 *Total de Items:* ${totalUnits} unidades\n`;
   text += `💰 *TOTAL ESTIMADO:* *$${subtotal.toLocaleString('es-AR')}*\n`;
-  text += `───────────────────────\n\n`;
+  text += `---\n\n`;
   text += `Solicito confirmación de stock, plazos de entrega y forma de pago. ¡Muchas gracias!`;
 
   return text;
