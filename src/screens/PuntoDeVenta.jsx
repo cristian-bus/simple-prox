@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Search, Scan, UserPlus, CreditCard, Banknote, HelpCircle, Trash2, Plus, Minus, X, Tag, Percent, CheckCircle2, SearchCode, DollarSign, Unlock, Lock, SlidersHorizontal, QrCode, ArrowRightLeft, BookOpen, AlertTriangle, ArrowLeft, Package, Pencil, Bell, Eye, EyeOff } from 'lucide-react';
 import { useWindowSize } from '../hooks/useWindowSize';
 import OfertasBannerWidget from '../components/OfertasBannerWidget';
@@ -9,6 +9,54 @@ import UpdateNotificationPill from '../components/UpdateNotificationPill';
 import { formatQuantityWithUnit, getPricePerUnitLabel, sanitizeQuantityForUnit } from '../utils/unitFormat';
 import { resolveBarcodeAutoAdd, resolveSearchEnterProduct, calculateCartItemTotal } from '../utils/posSearchLogic';
 import { formatCashAmountAR, validateCashOutflow } from '../utils/cashBalanceValidator';
+import { buildShiftSummaryWhatsAppQrData } from '../utils/whatsappQrHelper';
+
+const LazyWhatsAppQrModal = React.lazy(() => import('../components/WhatsAppQrModal'));
+
+class ShiftQrErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  componentDidCatch() {
+    // Error controlado sin registrar el contenido del resumen ni la URL de WhatsApp
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => { e.stopPropagation(); this.props.onClose?.(); }}
+          style={{
+            position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.65)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10020, padding: '20px'
+          }}
+        >
+          <div onClick={(e) => e.stopPropagation()} style={{
+            backgroundColor: '#FFFFFF', maxWidth: '400px', width: '100%', borderRadius: '14px',
+            padding: '20px', textAlign: 'center', border: '1px solid #E2E8F0', color: '#0F172A'
+          }}>
+            <p style={{ margin: '0 0 14px 0', fontSize: '14px', fontWeight: 600 }}>
+              No se pudo cargar el generador de código QR. El resumen del turno permanece disponible y podés usar Copiar o Enviar por WhatsApp.
+            </p>
+            <button
+              type="button"
+              onClick={() => this.props.onClose?.()}
+              style={{ padding: '8px 18px', backgroundColor: '#0F172A', color: '#FFFFFF', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 600 }}
+            >
+              Cerrar
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 const ACTIVE_SALE_MODALS = new Set([
   'checkoutEfectivo',
@@ -197,6 +245,17 @@ const PuntoDeVenta = ({ kiosco, ofertas, setGlobalAdminAuthed }) => {
   const [tenderedAmount, setTenderedAmount] = useState('');
   const [lastSale, setLastSale] = useState(null);
   const [shiftSummaryText, setShiftSummaryText] = useState('');
+  const [isShiftSummaryQrOpen, setIsShiftSummaryQrOpen] = useState(false);
+
+  const handleCloseShiftSummaryQr = useCallback(() => {
+    setIsShiftSummaryQrOpen(false);
+  }, []);
+
+  useEffect(() => {
+    if (activeModal !== 'shiftSummary' && isShiftSummaryQrOpen) {
+      setIsShiftSummaryQrOpen(false);
+    }
+  }, [activeModal, isShiftSummaryQrOpen]);
 
   useEffect(() => {
     if (checkoutReservation && checkoutReservation.clientName) {
@@ -543,6 +602,11 @@ const PuntoDeVenta = ({ kiosco, ofertas, setGlobalAdminAuthed }) => {
           handleCloseLockModal();
           return;
         }
+        if (isShiftSummaryQrOpen) {
+          e.preventDefault();
+          setIsShiftSummaryQrOpen(false);
+          return;
+        }
         if (activeModal) {
           e.preventDefault();
           setActiveModal(null);
@@ -634,7 +698,7 @@ const PuntoDeVenta = ({ kiosco, ofertas, setGlobalAdminAuthed }) => {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [cart, activeModal, isLocked, kiosco.businessConfig?.plan, showPaymentOptions, paymentMethod]);
+  }, [cart, activeModal, isLocked, isShiftSummaryQrOpen, kiosco.businessConfig?.plan, showPaymentOptions, paymentMethod]);
 
   const getDisplayStock = (item) => {
     if (item.isService) {
@@ -1732,9 +1796,30 @@ const PuntoDeVenta = ({ kiosco, ofertas, setGlobalAdminAuthed }) => {
                 Enviar por WhatsApp
               </button>
             </div>
+            <button
+              type="button"
+              className="btn btn-outline"
+              style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', borderColor: '#A7F3D0', backgroundColor: '#ECFDF5', color: '#065F46', fontWeight: 600 }}
+              onClick={() => setIsShiftSummaryQrOpen(true)}
+            >
+              <QrCode size={16} color="#059669" />
+              Enviar desde mi celular (QR)
+            </button>
             <button className="btn btn-outline" onClick={() => setActiveModal(null)} style={{ width: '100%' }}>Cerrar</button>
           </div>
         </Modal>
+      )}
+      {activeModal === 'shiftSummary' && isShiftSummaryQrOpen && (
+        <ShiftQrErrorBoundary onClose={handleCloseShiftSummaryQr}>
+          <React.Suspense fallback={null}>
+            <LazyWhatsAppQrModal
+              isOpen={isShiftSummaryQrOpen}
+              onClose={handleCloseShiftSummaryQr}
+              qrData={buildShiftSummaryWhatsAppQrData(shiftSummaryText)}
+              contentSignature={shiftSummaryText}
+            />
+          </React.Suspense>
+        </ShiftQrErrorBoundary>
       )}
 
       {/* Identify & Pin Lock Screen Overlay (Only shows if explicitly locked) */}

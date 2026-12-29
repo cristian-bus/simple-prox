@@ -200,7 +200,7 @@ export function WhatsAppQrModal({
               }}>
                 <Building2 size={13} color="#64748B" />
                 <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {qrData.supplierName || 'Mayorista B2B'}
+                  {qrData.subtitle || qrData.supplierName || 'Mayorista B2B'}
                 </span>
               </div>
               <h3 style={{
@@ -273,7 +273,7 @@ export function WhatsAppQrModal({
                   marginSize={4}
                   bgColor="#FFFFFF"
                   fgColor="#000000"
-                  title={`Código QR de WhatsApp para ${qrData.supplierName || 'distribuidor'}`}
+                  title={qrData.qrTitle || `Código QR de WhatsApp para ${qrData.supplierName || 'distribuidor'}`}
                 />
               </div>
 
@@ -297,7 +297,7 @@ export function WhatsAppQrModal({
                   color: '#166534',
                   lineHeight: 1.4
                 }}>
-                  {QR_HELPER_TEXT}
+                  {qrData.helperText || QR_HELPER_TEXT}
                 </p>
               </div>
             </>
@@ -320,7 +320,7 @@ export function WhatsAppQrModal({
               <AlertTriangle size={34} color="#D97706" />
               <div style={{ fontSize: '14px', fontWeight: 700, color: '#92400E' }}>
                 {isTooLong
-                  ? 'Pedido demasiado extenso para código QR'
+                  ? (qrData.tooLongTitle || 'Pedido demasiado extenso para código QR')
                   : 'No es posible generar el código QR'}
               </div>
               <p style={{ margin: 0, fontSize: '13px', color: '#78350F', lineHeight: 1.45 }}>
@@ -328,7 +328,7 @@ export function WhatsAppQrModal({
               </p>
               {isTooLong && (
                 <p style={{ margin: 0, fontSize: '12.5px', color: '#92400E', lineHeight: 1.45 }}>
-                  Tu pedido permanece intacto. Podés usar el botón habitual de WhatsApp o dividir el pedido en envíos más pequeños para escanearlo cómodamente desde tu celular.
+                  {qrData.tooLongDetail || 'Tu pedido permanece intacto. Podés usar el botón habitual de WhatsApp o dividir el pedido en envíos más pequeños para escanearlo cómodamente desde tu celular.'}
                 </p>
               )}
             </div>

@@ -318,3 +318,114 @@ export function getCartGroupQrSignature(supplierGroup, storeData = {}) {
     storeData?.phone || ''
   ]);
 }
+
+const ALLOWED_SHIFT_WHATSAPP_HOST = 'wa.me';
+const ALLOWED_SHIFT_WHATSAPP_PATH = '/';
+const SHIFT_SUMMARY_QR_HELPER_TEXT = 'Escaneá este código con la cámara de tu celular para abrir WhatsApp con el resumen del turno y elegir el destinatario';
+const SHIFT_SUMMARY_TOO_LONG_TITLE = 'Resumen demasiado extenso para código QR';
+const SHIFT_SUMMARY_TOO_LONG_DETAIL = 'El resumen del turno permanece disponible. Podés usar Copiar o el botón habitual de WhatsApp.';
+
+/**
+ * Construye y valida los datos de QR para el resumen del cierre de turno (sin destinatario fijo).
+ * Reutiliza exactamente summaryText sin modificarlo, sin llamadas de red y sin persistencia.
+ */
+export function buildShiftSummaryWhatsAppQrData(summaryText) {
+  const baseMeta = {
+    mode: 'shift_summary',
+    subtitle: 'Resumen del Turno',
+    title: 'Enviar cierre por WhatsApp',
+    helperText: SHIFT_SUMMARY_QR_HELPER_TEXT,
+    qrTitle: 'Código QR de WhatsApp para enviar el resumen del turno',
+    tooLongTitle: SHIFT_SUMMARY_TOO_LONG_TITLE,
+    tooLongDetail: SHIFT_SUMMARY_TOO_LONG_DETAIL
+  };
+
+  if (typeof summaryText !== 'string' || !summaryText.trim()) {
+    return {
+      valid: false,
+      reason: 'EMPTY_MESSAGE',
+      message: 'No hay un resumen del turno disponible para generar el código QR.',
+      ...baseMeta
+    };
+  }
+
+  const url = `https://wa.me/?text=${encodeURIComponent(summaryText)}`;
+
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return {
+      valid: false,
+      reason: 'INVALID_URL',
+      message: 'No se pudo preparar un enlace válido de WhatsApp.',
+      ...baseMeta
+    };
+  }
+
+  if (parsed.protocol !== 'https:' || parsed.hostname !== ALLOWED_SHIFT_WHATSAPP_HOST || parsed.pathname !== ALLOWED_SHIFT_WHATSAPP_PATH) {
+    return {
+      valid: false,
+      reason: 'INVALID_DOMAIN_OR_PATH',
+      message: 'El enlace generado no corresponde al dominio oficial de WhatsApp.',
+      ...baseMeta
+    };
+  }
+
+  for (const key of parsed.searchParams.keys()) {
+    if (key !== 'text') {
+      return {
+        valid: false,
+        reason: 'UNEXPECTED_QUERY_PARAM',
+        message: 'El enlace contiene parámetros no autorizados.',
+        ...baseMeta
+      };
+    }
+  }
+
+  const decodedText = parsed.searchParams.get('text') || '';
+  if (!decodedText.trim()) {
+    return {
+      valid: false,
+      reason: 'EMPTY_MESSAGE',
+      message: 'No se pudo preparar el mensaje del resumen.',
+      ...baseMeta
+    };
+  }
+
+  for (const pattern of SENSITIVE_CONTENT_PATTERNS) {
+    if (pattern.test(url) || pattern.test(decodedText)) {
+      return {
+        valid: false,
+        reason: 'SENSITIVE_DATA_DETECTED',
+        message: 'Se bloqueó la generación del código QR por seguridad de datos.',
+        ...baseMeta
+      };
+    }
+  }
+
+  const byteLength = getUtf8ByteLength(url);
+  if (byteLength > QR_MAX_BYTES_LEVEL_L) {
+    return {
+      valid: false,
+      reason: 'MESSAGE_TOO_LONG',
+      byteLength,
+      maxBytes: QR_MAX_BYTES_LEVEL_L,
+      message: 'El mensaje del resumen es demasiado extenso para generar un código QR fácil de escanear desde el celular.',
+      ...baseMeta
+    };
+  }
+
+  const isDense = byteLength > QR_MAX_BYTES_LEVEL_M;
+  return {
+    valid: true,
+    reason: 'OK',
+    url,
+    decodedText,
+    byteLength,
+    level: isDense ? 'L' : 'M',
+    isDense,
+    recommendedSize: isDense ? 300 : 260,
+    ...baseMeta
+  };
+}
