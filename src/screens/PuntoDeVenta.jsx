@@ -7,7 +7,14 @@ import OfertaDetailModal from '../components/OfertaDetailModal';
 import { getLowStockReplenishmentOpportunities } from '../utils/stockOfferMatcher';
 import UpdateNotificationPill from '../components/UpdateNotificationPill';
 import { formatQuantityWithUnit, getPricePerUnitLabel, sanitizeQuantityForUnit } from '../utils/unitFormat';
-import { resolveBarcodeAutoAdd, resolveSearchEnterProduct, calculateCartItemTotal } from '../utils/posSearchLogic';
+import { resolveBarcodeAutoAdd, resolveSearchEnterProduct, hasAmbiguousHomonymInResults, calculateCartItemTotal } from '../utils/posSearchLogic';
+import {
+  matchesProductSearch,
+  isExactCodeMatch,
+  startsWithProductSearch,
+  getDisplayBrand,
+  formatProductWithBrand
+} from '../utils/productIdentity';
 import { formatCashAmountAR, validateCashOutflow } from '../utils/cashBalanceValidator';
 import { buildShiftSummaryWhatsAppQrData } from '../utils/whatsappQrHelper';
 
@@ -162,6 +169,7 @@ const PuntoDeVenta = ({ kiosco, ofertas, setGlobalAdminAuthed }) => {
   const [cart, setCart] = useState([]);
   const [search, setSearch] = useState('');
   const [selectedSearchIndex, setSelectedSearchIndex] = useState(0);
+  const [hasExplicitSearchSelection, setHasExplicitSearchSelection] = useState(false);
   const [category, setCategory] = useState('Todos');
   const [subcategory, setSubcategory] = useState('Todas');
   
@@ -1012,18 +1020,17 @@ const PuntoDeVenta = ({ kiosco, ofertas, setGlobalAdminAuthed }) => {
       const matchSub = subcategory === 'Todas' || p.subcategory === subcategory;
       return matchCat && matchSub && p.isActive;
     }
-    const searchLower = search.toLowerCase().trim();
-    const matchSearch = p.name.toLowerCase().includes(searchLower) || 
-      (p.code && p.code.toLowerCase().includes(searchLower)) ||
-      (p.sku && p.sku.toLowerCase().includes(searchLower));
-    return matchSearch && p.isActive;
+    return matchesProductSearch(p, search, { mode: 'contains' }) && p.isActive;
   });
 
   filteredProducts = filteredProducts.sort((a, b) => {
     if (search) {
-      const searchLower = search.toLowerCase().trim();
-      const aStarts = a.name.toLowerCase().startsWith(searchLower) || (a.code && a.code.startsWith(searchLower));
-      const bStarts = b.name.toLowerCase().startsWith(searchLower) || (b.code && b.code.startsWith(searchLower));
+      const aExact = isExactCodeMatch(a, search);
+      const bExact = isExactCodeMatch(b, search);
+      if (aExact && !bExact) return -1;
+      if (!aExact && bExact) return 1;
+      const aStarts = startsWithProductSearch(a, search);
+      const bStarts = startsWithProductSearch(b, search);
       if (aStarts && !bStarts) return -1;
       if (!aStarts && bStarts) return 1;
     }
@@ -1032,8 +1039,15 @@ const PuntoDeVenta = ({ kiosco, ofertas, setGlobalAdminAuthed }) => {
     return countB - countA;
   }).slice(0, 15);
 
+  const hasAmbiguousSearchResults = Boolean(
+    search &&
+    !hasExplicitSearchSelection &&
+    !isExactCodeMatch(filteredProducts[0], search) &&
+    hasAmbiguousHomonymInResults(filteredProducts)
+  );
+
   const searchedPriceItems = products.filter(p => 
-    priceCheckSearch && (p.name.toLowerCase().startsWith(priceCheckSearch.toLowerCase()) || (p.code && p.code.startsWith(priceCheckSearch)))
+    priceCheckSearch && matchesProductSearch(p, priceCheckSearch, { mode: 'prefix' })
   );
 
   const consumidorFinalObj = { id: 'cf', name: 'Consumidor Final', cuit: '00-00000000-0', isConsumidorFinal: true };
@@ -1198,7 +1212,7 @@ const PuntoDeVenta = ({ kiosco, ofertas, setGlobalAdminAuthed }) => {
                       <input 
                          id="pos-search-input"
                          type="text" 
-                         placeholder="Escanea el código o busca por nombre..." 
+                         placeholder="Escanea el código o busca por nombre o marca..."
                          className="pos-input" 
                          value={search}
                          style={{ paddingLeft: '12px' }}
@@ -1206,19 +1220,22 @@ const PuntoDeVenta = ({ kiosco, ofertas, setGlobalAdminAuthed }) => {
                            const val = e.target.value;
                            setSearch(val);
                            setSelectedSearchIndex(0);
+                           setHasExplicitSearchSelection(false);
                            // Agregar inmediatamente solo códigos de barras completos (>= 8 chars) sin colisión de prefijo
                            const autoMatch = resolveBarcodeAutoAdd(val, products);
                            if (autoMatch) {
                              addToCart(autoMatch);
                              setSearch('');
                              setSelectedSearchIndex(0);
+                             setHasExplicitSearchSelection(false);
                            }
                          }}
                          onKeyDown={(e) => {
                            if (e.key === 'ArrowDown') {
                              if (filteredProducts.length > 0) {
                                e.preventDefault();
-                               setSelectedSearchIndex(prev => (prev + 1) % filteredProducts.length);
+                               setSelectedSearchIndex(prev => (hasExplicitSearchSelection ? (prev + 1) % filteredProducts.length : 0));
+                               setHasExplicitSearchSelection(true);
                              }
                              return;
                            }
@@ -1226,6 +1243,7 @@ const PuntoDeVenta = ({ kiosco, ofertas, setGlobalAdminAuthed }) => {
                              if (filteredProducts.length > 0) {
                                e.preventDefault();
                                setSelectedSearchIndex(prev => (prev - 1 + filteredProducts.length) % filteredProducts.length);
+                               setHasExplicitSearchSelection(true);
                              }
                              return;
                            }
@@ -1235,18 +1253,21 @@ const PuntoDeVenta = ({ kiosco, ofertas, setGlobalAdminAuthed }) => {
                                e.preventDefault();
                                e.stopPropagation();
 
-                               const match = resolveSearchEnterProduct(val, products, filteredProducts, selectedSearchIndex);
+                               const match = resolveSearchEnterProduct(val, products, filteredProducts, selectedSearchIndex, {
+                                 hasExplicitSelection: hasExplicitSearchSelection
+                               });
                                if (match) {
                                  addToCart(match);
                                  setSearch('');
                                  setSelectedSearchIndex(0);
+                                 setHasExplicitSearchSelection(false);
                                }
                              }
                            }
                          }}
                       />
                       {search && (
-                        <button className="btn-icon" style={{ padding: '4px', marginRight: '8px' }} onClick={() => { setSearch(''); setSelectedSearchIndex(0); }}>
+                        <button className="btn-icon" style={{ padding: '4px', marginRight: '8px' }} onClick={() => { setSearch(''); setSelectedSearchIndex(0); setHasExplicitSearchSelection(false); }}>
                           <X size={18} />
                         </button>
                       )}
@@ -1256,8 +1277,14 @@ const PuntoDeVenta = ({ kiosco, ofertas, setGlobalAdminAuthed }) => {
                   </div>
                   {search && filteredProducts.length > 0 && (
                      <div onMouseDown={e => e.preventDefault()} style={{ position: 'absolute', top: '100%', left: '16px', right: '16px', zIndex: 10, backgroundColor: 'white', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', boxShadow: 'var(--shadow-md)', maxHeight: '300px', overflowY: 'auto', marginTop: '4px' }}>
+                        {hasAmbiguousSearchResults && (
+                           <div style={{ padding: '6px 12px', fontSize: '12px', color: '#92400e', backgroundColor: '#fffbeb', borderBottom: '1px solid #fde68a', fontWeight: 500 }}>
+                              Varios productos tienen el mismo nombre: elegí la marca con ↑ ↓ o clic.
+                           </div>
+                        )}
                         {filteredProducts.map((item, index) => {
-                           const isSelected = index === selectedSearchIndex;
+                           const isSelected = index === selectedSearchIndex && (!hasAmbiguousSearchResults || hasExplicitSearchSelection);
+                           const displayBrand = getDisplayBrand(item);
                            return (
                               <div 
                                  key={item.id} 
@@ -1270,11 +1297,16 @@ const PuntoDeVenta = ({ kiosco, ofertas, setGlobalAdminAuthed }) => {
                                     backgroundColor: isSelected ? 'rgba(59, 130, 246, 0.12)' : 'white',
                                     borderLeft: isSelected ? '4px solid var(--color-primary)' : '4px solid transparent'
                                  }} 
-                                 onMouseEnter={() => setSelectedSearchIndex(index)}
-                                 onClick={() => { addToCart(item); setSearch(''); setSelectedSearchIndex(0); document.getElementById('pos-search-input')?.focus(); }}
+                                 onMouseEnter={() => { setSelectedSearchIndex(index); setHasExplicitSearchSelection(true); }}
+                                 onClick={() => { addToCart(item); setSearch(''); setSelectedSearchIndex(0); setHasExplicitSearchSelection(false); document.getElementById('pos-search-input')?.focus(); }}
                               >
                                  <div>
-                                    <div style={{ fontWeight: isSelected ? 700 : 600, color: isSelected ? 'var(--color-primary)' : 'inherit' }}>{item.code || item.sku} - {item.name}</div>
+                                    <div style={{ fontWeight: isSelected ? 700 : 600, color: isSelected ? 'var(--color-primary)' : 'inherit' }}>
+                                      {item.code || item.sku} - {item.name}
+                                      {displayBrand && (
+                                        <span style={{ fontWeight: 500, fontSize: '12px', color: 'var(--color-text-muted)' }}> · {displayBrand}</span>
+                                      )}
+                                    </div>
                                     <div style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>Stock: {getDisplayStock(item)} en {item.category}</div>
                                  </div>
                                  <div style={{ fontWeight: 700, color: 'var(--color-primary)', fontSize: '16px' }}>{formatCur(item.price)}</div>
@@ -1293,18 +1325,29 @@ const PuntoDeVenta = ({ kiosco, ofertas, setGlobalAdminAuthed }) => {
                      <p style={{ fontSize: '13px', color: 'var(--color-text-muted)' }}>Utiliza el buscador de arriba o escanea un código para agregar productos.</p>
                    </div>
                 )}
-                {cart.map((item) => (
-                  <div key={item.id} className="cart-item" style={{ padding: '12px', borderBottom: '1px solid var(--color-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div className="item-details" style={{ flex: 1 }}>
-                      <div className="item-name" style={{ fontWeight: 600, fontSize: '15px' }} title={item.name}>{item.name}</div>
-                      <div className="item-price" style={{ color: 'var(--color-primary)', fontWeight: 700 }}>
-                        {formatCur(getCartItemTotal(item))} 
-                        <span style={{ fontSize: '12px', color: 'var(--color-text-muted)', fontWeight: 'normal' }}>
-                          ({formatCur(item.price)} {getPricePerUnitLabel(item.unitType)})
-                        </span>
+                {cart.map((item) => {
+                  const displayBrand = getDisplayBrand(item);
+                  return (
+                  <div key={item.id} className="cart-item" style={{ padding: '12px', borderBottom: '1px solid var(--color-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+                    <div className="item-details" style={{ flex: 1, minWidth: 0, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '16px' }}>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div className="item-name" style={{ fontWeight: 600, fontSize: '15px', lineHeight: 1.3, overflowWrap: 'break-word' }} title={formatProductWithBrand(item)}>
+                          {item.name}
+                          {displayBrand && (
+                            <span style={{ fontSize: '12px', fontWeight: 500, color: 'var(--color-text-muted)', marginLeft: '6px' }}>
+                              ({displayBrand})
+                            </span>
+                          )}
+                        </div>
+                        <div style={{ fontSize: '12px', color: 'var(--color-text-muted)', fontWeight: 400, marginTop: '2px' }}>
+                          {formatCur(item.price)} {getPricePerUnitLabel(item.unitType)}
+                        </div>
+                      </div>
+                      <div className="item-price" style={{ color: 'var(--color-primary)', fontWeight: 700, fontSize: '15px', whiteSpace: 'nowrap', textAlign: 'right', flexShrink: 0 }}>
+                        {formatCur(getCartItemTotal(item))}
                       </div>
                     </div>
-                    <div className="item-actions" style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                    <div className="item-actions" style={{ display: 'flex', gap: '8px', alignItems: 'center', flexShrink: 0 }}>
                       <div className="qty-controls" style={{ display: 'flex', alignItems: 'center', backgroundColor: '#f1f3f5', borderRadius: '20px', padding: '4px' }}>
                         <button className="qty-btn" onClick={() => updateQty(item.id, -1)} style={{ width: '30px', height: '30px', display: 'flex', justifyContent: 'center', alignItems: 'center', backgroundColor: 'white', borderRadius: '50%', border: 'none', boxShadow: 'var(--shadow-sm)' }}><Minus size={16} /></button>
                         <span className="qty" style={{ width: 'auto', minWidth: '40px', padding: '0 4px', textAlign: 'center', fontWeight: 600, fontSize: '16px' }}>{formatQuantityWithUnit(item.qty, item.unitType, { bareUnit: true })}</span>
@@ -1318,7 +1361,8 @@ const PuntoDeVenta = ({ kiosco, ofertas, setGlobalAdminAuthed }) => {
                       <button className="btn-icon text-danger" onClick={() => removeItem(item.id)} style={{ padding: '8px' }}><Trash2 size={20} /></button>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
            </div>
 
@@ -1528,7 +1572,7 @@ const PuntoDeVenta = ({ kiosco, ofertas, setGlobalAdminAuthed }) => {
             <input 
               type="text" 
               className="input" 
-              placeholder="Escribe el nombre o código..." 
+              placeholder="Escribe el nombre, marca o código..."
               value={priceCheckSearch} 
               onChange={e => setPriceCheckSearch(e.target.value)}
               autoFocus
@@ -1542,7 +1586,12 @@ const PuntoDeVenta = ({ kiosco, ofertas, setGlobalAdminAuthed }) => {
                    {searchedPriceItems.map(item => (
                      <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '12px', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)' }}>
                        <div>
-                         <div style={{ fontWeight: 600 }}>{item.name}</div>
+                         <div style={{ fontWeight: 600 }}>
+                           {item.name}
+                           {getDisplayBrand(item) && (
+                             <span style={{ fontSize: '12px', fontWeight: 500, color: 'var(--color-text-muted)' }}> · {getDisplayBrand(item)}</span>
+                           )}
+                         </div>
                          <div style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>Stock: {item.stock} u</div>
                        </div>
                        <div style={{ fontSize: '18px', fontWeight: 700, color: 'var(--color-primary)' }}>
@@ -2237,7 +2286,7 @@ const PuntoDeVenta = ({ kiosco, ofertas, setGlobalAdminAuthed }) => {
                     return (
                       <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px', backgroundColor: '#fff', borderRadius: '8px', border: '1px solid var(--color-border)' }}>
                         <div>
-                          <div style={{ fontWeight: 600, fontSize: '13px' }}>{p.name}</div>
+                          <div style={{ fontWeight: 600, fontSize: '13px' }}>{formatProductWithBrand(p)}</div>
                           <div style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>{isExpired ? 'Vencido' : `Vence en ${p.daysToExpire} días`}</div>
                         </div>
                         <button className="btn btn-outline" style={{ padding: '4px 8px', fontSize: '11px' }} onClick={() => handleDismissWarning(p)}>Silenciar</button>
@@ -2260,7 +2309,7 @@ const PuntoDeVenta = ({ kiosco, ofertas, setGlobalAdminAuthed }) => {
                     return (
                       <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px', backgroundColor: '#fff', borderRadius: '8px', border: '1px solid var(--color-border)', gap: '8px' }}>
                         <div style={{ minWidth: 0, flex: 1 }}>
-                          <div style={{ fontWeight: 600, fontSize: '13px' }}>{p.name}</div>
+                          <div style={{ fontWeight: 600, fontSize: '13px' }}>{formatProductWithBrand(p)}</div>
                           <div style={{ fontSize: '12px', color: isOut ? 'var(--color-danger)' : 'var(--color-warning)', fontWeight: isOut ? 700 : 500 }}>
                             {isOut ? 'Sin stock' : `Stock bajo: ${p.stock} u`}
                           </div>
@@ -2335,7 +2384,12 @@ const PuntoDeVenta = ({ kiosco, ofertas, setGlobalAdminAuthed }) => {
                 {cart.map((item, idx) => (
                   <tr key={idx} style={{ borderBottom: '1px solid var(--color-border)' }}>
                     <td style={{ padding: '8px', whiteSpace: 'nowrap' }}>{formatQuantityWithUnit(item.qty, item.unitType, { unitSuffix: 'x' })}</td>
-                    <td style={{ padding: '8px', fontWeight: 500 }}>{item.name}</td>
+                    <td style={{ padding: '8px', fontWeight: 500 }}>
+                      <div>{item.name}</div>
+                      {getDisplayBrand(item) && (
+                        <div style={{ fontSize: '11px', color: 'var(--color-text-muted)', fontWeight: 400 }}>{getDisplayBrand(item)}</div>
+                      )}
+                    </td>
                     <td style={{ padding: '8px', textAlign: 'right', color: 'var(--color-text-muted)', whiteSpace: 'nowrap' }}>{formatCur(item.price)}</td>
                     <td style={{ padding: '8px', textAlign: 'right', fontWeight: 600, whiteSpace: 'nowrap' }}>{formatCur(getCartItemTotal(item))}</td>
                   </tr>

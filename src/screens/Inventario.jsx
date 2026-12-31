@@ -3,6 +3,13 @@ import { Search, Filter, MoreHorizontal, Edit2, Trash2, X, ArrowLeft, Shuffle, P
 import { findMatchingOfferForProduct } from '../utils/stockOfferMatcher';
 import OfertaDetailModal from '../components/OfertaDetailModal';
 import { formatQuantityWithUnit, getUnitShortLabel, getPriceUnitFormHint, isMeasureUnit } from '../utils/unitFormat';
+import {
+  validateProductIdentity,
+  matchesProductSearch,
+  formatBrandAndCode,
+  formatProductWithBrand,
+  isSameProductId
+} from '../utils/productIdentity';
 
 const Modal = ({ title, onClose, minWidth, children }) => (
   <div className="modal-overlay" onClick={onClose} style={{ zIndex: 1500, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(26, 31, 54, 0.6)', position: 'fixed', top: 0, left: 0, right: 0, bottom: 0 }}>
@@ -27,6 +34,7 @@ const Inventario = ({ kiosco, ofertas }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [activeModal, setActiveModal] = useState(null);
   const [alertMessage, setAlertMessage] = useState('');
+  const [pendingDuplicateSave, setPendingDuplicateSave] = useState(null);
   const [filterCategory, setFilterCategory] = useState('Todas');
   const [filterSubcategory, setFilterSubcategory] = useState('Todas');
   const [filterSupplier, setFilterSupplier] = useState('Todos');
@@ -58,6 +66,7 @@ const Inventario = ({ kiosco, ofertas }) => {
   const [formData, setFormData] = useState({
     name: '',
     sku: '',
+    brand: '',
     description: '',
     category: '🍞 Alimentos',
     subcategory: 'Panificados',
@@ -95,6 +104,7 @@ const Inventario = ({ kiosco, ofertas }) => {
     setFormData({
       name: product.name,
       sku: product.code || product.sku,
+      brand: product.brand || '',
       description: product.description || '',
       category: product.category || '🍞 Alimentos',
       subcategory: product.subcategory || 'Panificados',
@@ -110,7 +120,7 @@ const Inventario = ({ kiosco, ofertas }) => {
     setView('edit');
   };
 
-  const handleSaveProduct = () => {
+  const commitSaveProduct = () => {
     const productData = {
       ...formData,
       stock: parseFloat(Number(formData.stock).toFixed(3)) || 0,
@@ -119,8 +129,40 @@ const Inventario = ({ kiosco, ofertas }) => {
       code: formData.sku,
     };
     updateProduct(editingId, productData);
+    setPendingDuplicateSave(null);
     setView('list');
     setEditingId(null);
+  };
+
+  const handleSaveProduct = () => {
+    if (!formData.name?.trim() || !String(formData.sku ?? '').trim()) {
+      setAlertMessage('Completa el nombre y el código/SKU antes de guardar.');
+      setActiveModal('alert');
+      return;
+    }
+
+    const originalProduct = products.find(p => isSameProductId(p.id, editingId)) || null;
+    const validation = validateProductIdentity(products, formData, {
+      excludeId: editingId,
+      originalProduct,
+      isCombo: Boolean(originalProduct?.isCombo)
+    });
+
+    if (validation.status === 'block') {
+      setPendingDuplicateSave(null);
+      setAlertMessage(validation.message);
+      setActiveModal('alert');
+      return;
+    }
+
+    if (validation.status === 'warn') {
+      setAlertMessage(validation.message);
+      setPendingDuplicateSave(() => commitSaveProduct);
+      setActiveModal('alert');
+      return;
+    }
+
+    commitSaveProduct();
   };
 
   const lowStockCount = products.filter(p => p.isActive && !p.isCombo && Number(p.stock) <= (p.stockAlert !== undefined && p.stockAlert !== '' ? Number(p.stockAlert) : 5) && Number(p.stock) > 0).length;
@@ -160,9 +202,7 @@ const Inventario = ({ kiosco, ofertas }) => {
   const filteredProducts = products.filter(p => {
     if (p.isCombo) return false; // El stock del inventario suele gestionarse para productos individuales, los combos se arman a demanda
     if (p.isService) return false; // Los servicios no tienen stock fisico que contar en inventario
-    const matchesSearch = p.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-                          (p.code && p.code.includes(searchTerm)) || 
-                          (p.sku && p.sku.includes(searchTerm));
+    const matchesSearch = matchesProductSearch(p, searchTerm, { mode: 'contains' });
     const matchesCategory = filterCategory === 'Todas' || p.category === filterCategory;
     const matchesSubcategory = filterSubcategory === 'Todas' || p.subcategory === filterSubcategory;
     const matchesSupplier = filterSupplier === 'Todos' || (p.supplierId || 'Sin proveedor') === filterSupplier;
@@ -193,7 +233,7 @@ const Inventario = ({ kiosco, ofertas }) => {
             </div>
             <h3 style={{ fontSize: '20px', fontWeight: 700, margin: '0 0 8px 0', color: '#1a1f36' }}>¿Eliminar producto?</h3>
             <p style={{ color: 'var(--color-text-muted)', fontSize: '15px', lineHeight: '1.5', margin: 0 }}>
-              Estás a punto de eliminar <strong>{productToDelete.name}</strong>. Esta acción no se puede deshacer.
+              Estás a punto de eliminar <strong>{formatProductWithBrand(productToDelete)}</strong>. Esta acción no se puede deshacer.
             </p>
           </div>
           <div style={{ display: 'flex', gap: '12px' }}>
@@ -459,7 +499,7 @@ const Inventario = ({ kiosco, ofertas }) => {
                   <td>
                     <div className="product-cell">
                       <span className="product-name" style={{ fontSize: '13px' }}>{p.name}</span>
-                      <span className="product-code" style={{ fontSize: '11px' }}>{p.code || p.sku}</span>
+                      <span className="product-code" style={{ fontSize: '11px' }}>{formatBrandAndCode(p)}</span>
                     </div>
                   </td>
                   <td>
@@ -560,6 +600,10 @@ const Inventario = ({ kiosco, ofertas }) => {
               <input type="text" className="input" value={formData.sku} onChange={e => handleInputChange('sku', e.target.value)} />
             </div>
             <div>
+              <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>Marca (Opcional)</label>
+              <input type="text" className="input" placeholder="Ej: Menoyo, Arcor" value={formData.brand || ''} onChange={e => handleInputChange('brand', e.target.value)} />
+            </div>
+            <div>
               <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
                 Stock Actual {isMeasureUnit(formData.unitType) ? <span style={{ color: 'var(--color-primary)' }}>({getUnitShortLabel(formData.unitType)})</span> : ''}
               </label>
@@ -596,15 +640,26 @@ const Inventario = ({ kiosco, ofertas }) => {
 
       {/* Alert Modal */}
       {activeModal === 'alert' && (
-        <Modal title="Atención" onClose={() => { setActiveModal(null); setAlertMessage(''); }}>
+        <Modal title={pendingDuplicateSave ? 'Posible producto duplicado' : 'Atención'} onClose={() => { setActiveModal(null); setAlertMessage(''); setPendingDuplicateSave(null); }}>
           <div style={{ textAlign: 'center', padding: '20px 0' }}>
             <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '16px' }}>
               <AlertTriangle size={48} color="var(--color-warning)" />
             </div>
-            <p style={{ fontSize: '18px', fontWeight: 600, color: '#1a1f36', marginBottom: '32px' }}>{alertMessage}</p>
-            <button className="btn btn-primary" style={{ width: '100%' }} onClick={() => { setActiveModal(null); setAlertMessage(''); }}>
-              Entendido
-            </button>
+            <p style={{ fontSize: '16px', fontWeight: 600, color: '#1a1f36', marginBottom: '32px', lineHeight: 1.5 }}>{alertMessage}</p>
+            {pendingDuplicateSave ? (
+              <div style={{ display: 'flex', gap: '12px' }}>
+                <button className="btn btn-outline" style={{ flex: 1 }} onClick={() => { setActiveModal(null); setAlertMessage(''); setPendingDuplicateSave(null); }}>
+                  Cancelar
+                </button>
+                <button className="btn btn-primary" style={{ flex: 1 }} onClick={() => { const fn = pendingDuplicateSave; setActiveModal(null); setAlertMessage(''); setPendingDuplicateSave(null); fn(); }}>
+                  Guardar igualmente
+                </button>
+              </div>
+            ) : (
+              <button className="btn btn-primary" style={{ width: '100%' }} onClick={() => { setActiveModal(null); setAlertMessage(''); }}>
+                Entendido
+              </button>
+            )}
           </div>
         </Modal>
       )}

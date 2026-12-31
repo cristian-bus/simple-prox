@@ -5,6 +5,7 @@ import {
   formatCashAmountAR,
   validatePurchaseCashOperation
 } from '../utils/cashBalanceValidator';
+import { matchesProductSearch, formatBrandAndCode, getDisplayBrand } from '../utils/productIdentity';
 
 const Modal = ({ title, onClose, minWidth, children }) => (
   <div className="modal-overlay" onClick={onClose} style={{ zIndex: 1500, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(26, 31, 54, 0.6)', position: 'fixed', top: 0, left: 0, right: 0, bottom: 0 }}>
@@ -33,7 +34,7 @@ const ProductSearchDropdown = ({ onSelect, products }) => {
         <input 
            type="text" 
            className="input" 
-           placeholder="Buscar producto por nombre o código para ingresar..." 
+           placeholder="Buscar producto por nombre, marca o código para ingresar..."
            value={search}
            onChange={e => { setSearch(e.target.value); setOpen(true); }}
            onFocus={() => setOpen(true)}
@@ -43,28 +44,35 @@ const ProductSearchDropdown = ({ onSelect, products }) => {
       </div>
       {open && search && (
          <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 100, backgroundColor: '#fff', border: '1px solid var(--color-border)', borderRadius: '12px', maxHeight: '300px', overflowY: 'auto', boxShadow: '0 10px 25px rgba(0,0,0,0.1)', marginTop: '8px' }}>
-            {products.filter(p => !p.isCombo && (p.name.toLowerCase().startsWith(search.toLowerCase()) || (p.code && p.code.startsWith(search)))).slice(0, 20).map(p => (
-               <div 
-                 key={p.id} 
-                 style={{ padding: '16px', cursor: 'pointer', borderBottom: '1px solid #f1f3f5', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }} 
-                 onMouseDown={() => { onSelect(p); setSearch(''); setOpen(false); }}
-                 onMouseEnter={e => e.currentTarget.style.backgroundColor = '#f8f9fa'}
-                 onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}
-               >
-                 <div>
-                   <div style={{ fontWeight: 600, fontSize: '15px', color: '#1a1f36' }}>{p.name}</div>
-                   <div style={{ color: 'var(--color-text-muted)', fontSize: '13px', marginTop: '4px' }}>Cód: {p.code || p.sku} • Stock actual: {p.stock} • Proveedor: {p.supplierId || 'Sin asign'}</div>
-                 </div>
-                 <div style={{ fontWeight: 600, color: 'var(--color-primary)' }}>
-                   Costo ant: $ {p.cost ? p.cost.toLocaleString('es-AR') : '0'}
-                 </div>
-               </div>
-            ))}
-            {products.filter(p => !p.isCombo && (p.name.toLowerCase().startsWith(search.toLowerCase()) || (p.code && p.code.startsWith(search)))).length === 0 && (
-               <div style={{ padding: '16px', textAlign: 'center', color: 'var(--color-text-muted)' }}>
-                 No se encontraron resultados
-               </div>
-            )}
+            {(() => {
+              const filtered = products.filter(p => !p.isCombo && matchesProductSearch(p, search, { mode: 'prefix' }));
+              if (filtered.length === 0) {
+                return (
+                  <div style={{ padding: '16px', textAlign: 'center', color: 'var(--color-text-muted)' }}>
+                    No se encontraron resultados
+                  </div>
+                );
+              }
+              return filtered.slice(0, 20).map(p => (
+                <div
+                  key={p.id}
+                  style={{ padding: '16px', cursor: 'pointer', borderBottom: '1px solid #f1f3f5', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
+                  onMouseDown={() => { onSelect(p); setSearch(''); setOpen(false); }}
+                  onMouseEnter={e => e.currentTarget.style.backgroundColor = '#f8f9fa'}
+                  onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}
+                >
+                  <div>
+                    <div style={{ fontWeight: 600, fontSize: '15px', color: '#1a1f36' }}>{p.name}</div>
+                    <div style={{ color: 'var(--color-text-muted)', fontSize: '13px', marginTop: '4px' }}>
+                      {getDisplayBrand(p) ? `${getDisplayBrand(p)} · ` : ''}Cód: {p.code || p.sku} • Stock actual: {p.stock} • Proveedor: {p.supplierId || 'Sin asign'}
+                    </div>
+                  </div>
+                  <div style={{ fontWeight: 600, color: 'var(--color-primary)' }}>
+                    Costo ant: $ {p.cost ? p.cost.toLocaleString('es-AR') : '0'}
+                  </div>
+                </div>
+              ));
+            })()}
          </div>
       )}
     </div>
@@ -469,7 +477,12 @@ const Compras = ({ kiosco }) => {
               {selectedPurchase.items.map((item, idx) => (
                 <div key={item.id || idx} style={{ display: 'grid', gridTemplateColumns: 'minmax(150px, 2fr) 1fr 1fr', gap: '12px', padding: '12px', alignItems: 'center', backgroundColor: '#f8f9fa', borderRadius: '8px' }}>
                   <div>
-                    <div style={{ fontWeight: 600, fontSize: '14px', color: '#1a1f36' }}>{item.name}</div>
+                    <div style={{ fontWeight: 600, fontSize: '14px', color: '#1a1f36' }}>
+                      {item.name}
+                      {getDisplayBrand(item) && (
+                        <span style={{ fontSize: '12px', color: 'var(--color-text-muted)', fontWeight: 500 }}> · {getDisplayBrand(item)}</span>
+                      )}
+                    </div>
                     <div style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginTop: '2px' }}>Cto. un: $ {(item.cost ?? item.unitCost ?? 0).toLocaleString('es-AR')}</div>
                   </div>
                   <div style={{ textAlign: 'center', fontWeight: 600, color: '#1a1f36' }}>{item.qty} u.</div>
@@ -1009,7 +1022,7 @@ const Compras = ({ kiosco }) => {
                     <div key={item.id} className="card" style={{ marginBottom: 0, padding: '16px', display: 'grid', gridTemplateColumns: 'minmax(200px, 2fr) 1fr 1fr 1fr 1fr 50px', gap: '16px', alignItems: 'center' }}>
                       <div>
                         <div style={{ fontWeight: 600, fontSize: '15px', color: '#1a1f36', marginBottom: '4px' }}>{item.name}</div>
-                        <div style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>{item.code || item.sku}</div>
+                        <div style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>{formatBrandAndCode(item)}</div>
                       </div>
                       <div>
                         <input 

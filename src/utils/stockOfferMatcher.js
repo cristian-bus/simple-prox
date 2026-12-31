@@ -1110,11 +1110,61 @@ function evaluateMeasures(pDesc, cDesc) {
   return { status: 'unspecified', reason: null };
 }
 
+// Adjetivos y descriptores genéricos del rubro que NO identifican una marca por sí solos.
+// Se utilizan exclusivamente en la guardia conservadora de marcas no listadas (Fase 2B)
+// para evitar falsos negativos en campañas con descriptores legítimos (ej. "natural", "mineral", "exprimido").
+const NON_BRAND_DESCRIPTIVE_MODIFIERS = new Set([
+  'natural', 'fresco', 'fresca', 'puro', 'pura', 'exprimido', 'exprimida',
+  'concentrado', 'concentrada', 'seleccion', 'seleccionado', 'seleccionada',
+  'artesanal', 'casero', 'casera', 'integral', 'organico', 'organica',
+  'mineral', 'gasificado', 'gasificada', 'saborizado', 'saborizada',
+  'instantaneo', 'instantanea', 'soluble', 'tostado', 'tostada', 'molido', 'molida',
+  'grano', 'cremoso', 'cremosa', 'untable', 'rallado', 'rallada',
+  'palo', 'despalado', 'despalada', 'doble', 'triple', 'mini', 'maxi',
+  'estandar', 'basico', 'basica', 'reforzado', 'reforzada', 'profesional',
+  'envasado', 'envasada', 'fino', 'fina', 'grueso', 'gruesa', 'largo', 'larga',
+  'corto', 'corta', 'liquido', 'liquida', 'polvo', 'disponible', 'vigente',
+  'ideal', 'venta', 'precio', 'stock', 'reposicion', 'tomate'
+]);
+
+function brandAppearsInDescriptor(brandId, otherDesc) {
+  if (!brandId || !otherDesc) return false;
+  const tokens = String(brandId)
+    .split('_')
+    .map((t) => toSingular(t))
+    .filter((t) => t.length >= 2 && !STOP_WORDS.has(t));
+  if (tokens.length === 0) return false;
+
+  const coreSet = new Set(otherDesc.coreTokens || []);
+  const expanded = ` ${otherDesc.expandedPrimary || ''} `;
+  return tokens.every((tok) =>
+    coreSet.has(tok) ||
+    new RegExp(`\\b${tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}s?\\b`).test(expanded)
+  );
+}
+
 function evaluateBrandRelationship(pDesc, cDesc) {
   const pb = pDesc.brands;
   const cb = cDesc.brands;
   if (pb.size === 0 && cb.size === 0) return { status: 'none', shared: [] };
-  if (pb.size === 0 || cb.size === 0) return { status: 'one_sided', shared: [] };
+  if (pb.size === 0 || cb.size === 0) {
+    // Reconocimiento conservador de marca estructurada no listada cuando todos sus tokens
+    // significativos aparecen explícitamente en el texto principal de la contraparte.
+    if (pb.size > 0 && cb.size === 0) {
+      const matched = [];
+      for (const b of pb) {
+        if (brandAppearsInDescriptor(b, cDesc)) matched.push(b);
+      }
+      if (matched.length > 0) return { status: 'same', shared: matched };
+    } else if (cb.size > 0 && pb.size === 0) {
+      const matched = [];
+      for (const b of cb) {
+        if (brandAppearsInDescriptor(b, pDesc)) matched.push(b);
+      }
+      if (matched.length > 0) return { status: 'same', shared: matched };
+    }
+    return { status: 'one_sided', shared: [] };
+  }
   const shared = [];
   for (const b of pb) {
     if (cb.has(b)) shared.push(b);
@@ -1343,6 +1393,54 @@ function evaluateParsedPair(pDesc, cDesc, nowMs = Date.now()) {
     coreEval.typoMatches.length === 0
   ) {
     return { classification: MATCH_CLASS.ALTERNATIVE, score: Math.max(26, score - 10), reason: 'SAME_TYPE_DIFFERENT_UNLISTED_QUALIFIER' };
+  }
+
+  // Guardia localizada (Fase 2B): evita falsos positivos EXACT cuando un lado declara una marca
+  // estructurada no hallada en el otro lado y la contraparte incluye calificadores identificadores
+  // propios (ej. otra marca no listada en KNOWN_BRAND_TOKENS presente solo en el título).
+  // Preserva campañas genéricas (sin calificadores extra) y descriptores legítimos del rubro.
+  if (typeEval.status === 'compatible' && brandEval.status === 'one_sided') {
+    if (pDesc.brands.size > 0 && cDesc.brands.size === 0) {
+      const pTokenSet = new Set(pDesc.nonVariantCoreTokens);
+      const unmatchedCampaignQualifiers = cDesc.nonVariantCoreTokens.filter((tok) =>
+        tok.length >= 3 &&
+        !pTokenSet.has(tok) &&
+        !SINGLE_PRODUCT_TYPES.has(tok) &&
+        !NON_BRAND_DESCRIPTIVE_MODIFIERS.has(tok)
+      );
+      if (unmatchedCampaignQualifiers.length > 0) {
+        return {
+          classification: MATCH_CLASS.ALTERNATIVE,
+          score: Math.max(26, score - 12),
+          reason: 'COMPATIBLE_DIFFERENT_UNLISTED_BRAND',
+          signals: {
+            sharedTypes: typeEval.sharedTypes,
+            productBrands: Array.from(pDesc.brands),
+            unmatchedCampaignQualifiers
+          }
+        };
+      }
+    } else if (cDesc.brands.size > 0 && pDesc.brands.size === 0) {
+      const cTokenSet = new Set(cDesc.nonVariantCoreTokens);
+      const unmatchedProductQualifiers = pDesc.nonVariantCoreTokens.filter((tok) =>
+        tok.length >= 3 &&
+        !cTokenSet.has(tok) &&
+        !SINGLE_PRODUCT_TYPES.has(tok) &&
+        !NON_BRAND_DESCRIPTIVE_MODIFIERS.has(tok)
+      );
+      if (unmatchedProductQualifiers.length > 0) {
+        return {
+          classification: MATCH_CLASS.ALTERNATIVE,
+          score: Math.max(26, score - 12),
+          reason: 'COMPATIBLE_DIFFERENT_UNLISTED_BRAND',
+          signals: {
+            sharedTypes: typeEval.sharedTypes,
+            campaignBrands: Array.from(cDesc.brands),
+            unmatchedProductQualifiers
+          }
+        };
+      }
+    }
   }
 
   return {

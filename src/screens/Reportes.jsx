@@ -2,6 +2,7 @@
 import React, { useState } from 'react';
 import { DollarSign, ShoppingBag, Package, X, FileText, ChevronLeft, ChevronRight, Archive, Calendar, AlertTriangle, TrendingUp, Filter } from 'lucide-react';
 import { formatQuantityWithUnit } from '../utils/unitFormat';
+import { getDisplayBrand } from '../utils/productIdentity';
 
 const formatCur = (num) => `$ ${num.toLocaleString('es-AR')}`;
 
@@ -560,7 +561,12 @@ const Reportes = ({ kiosco }) => {
                    {selectedSale.items.map((item, idx) => (
                       <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '14px' }}>
                          <div style={{ flex: 1 }}>
-                            <div>{item.name}</div>
+                            <div>
+                              {item.name}
+                              {getDisplayBrand(item) && (
+                                <span style={{ fontSize: '12px', color: 'var(--color-text-muted)', fontWeight: 500 }}> · {getDisplayBrand(item)}</span>
+                              )}
+                            </div>
                              <div style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
                                {item.isService ? (
                                   <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', marginTop: '2px' }}>

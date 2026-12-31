@@ -10,6 +10,7 @@ import {
   getVisibleIndicatorIndices,
   shouldAutoRotateReplenishment
 } from '../utils/replenishmentBarLogic';
+import { getDisplayBrand } from '../utils/productIdentity';
 
 export {
   REPLENISHMENT_ROTATION_MS,
@@ -144,7 +145,12 @@ export default function ReplenishmentSuggestionBar({
     ? `$${Number(activeOpportunity.campaign.price).toLocaleString('es-AR')}`
     : null;
 
-  const fullSummaryTitle = `Quedan ${activeOpportunity.product.stock || 0}u de ${activeOpportunity.product.name} · Oferta: ${activeOpportunity.campaign.title}${formattedPrice ? ` (${formattedPrice})` : ''} con ${activeOpportunity.campaign.supplierName}`;
+  const displayBrand = getDisplayBrand(activeOpportunity.product);
+  const productDisplayName = displayBrand
+    ? `${activeOpportunity.product.name} (${displayBrand})`
+    : activeOpportunity.product.name;
+
+  const fullSummaryTitle = `Quedan ${activeOpportunity.product.stock || 0}u de ${productDisplayName} · Oferta: ${activeOpportunity.campaign.title}${formattedPrice ? ` (${formattedPrice})` : ''} con ${activeOpportunity.campaign.supplierName}`;
 
   // Evitar robar el foco del campo de búsqueda / lector de código de barras al presionar controles de navegación
   const preventFocusSteal = (e) => {
@@ -214,7 +220,7 @@ export default function ReplenishmentSuggestionBar({
             minWidth: 0
           }}
         >
-          Quedan <strong>{activeOpportunity.product.stock || 0}u</strong> de <strong>{activeOpportunity.product.name}</strong> · Oferta: <strong>{activeOpportunity.campaign.title}</strong>
+          Quedan <strong>{activeOpportunity.product.stock || 0}u</strong> de <strong>{productDisplayName}</strong> · Oferta: <strong>{activeOpportunity.campaign.title}</strong>
           {formattedPrice ? ` (${formattedPrice})` : ''} con <strong>{activeOpportunity.campaign.supplierName}</strong>
         </span>
       </div>

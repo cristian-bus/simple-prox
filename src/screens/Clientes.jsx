@@ -1,5 +1,6 @@
 // src/screens/Clientes.jsx
 import React, { useState, useRef } from 'react';
+import { formatProductWithBrand, getDisplayBrand } from '../utils/productIdentity';
 import { Search, UserPlus, Upload, Download, DollarSign, Users, X, Edit2, Trash2, Filter, MessageCircle, Receipt } from 'lucide-react';
 
 const formatCur = (num) => `$ ${num.toLocaleString('es-AR')}`;
@@ -734,7 +735,7 @@ const Clientes = ({ kiosco }) => {
                       const saleDate = new Date(sale.date);
                       const formattedDate = saleDate.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' });
                       const formattedTime = saleDate.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
-                      const itemsSummary = sale.items?.map(it => `${it.qty}x ${it.name}`).join(', ') || 'Sin productos';
+                      const itemsSummary = sale.items?.map(it => `${it.qty}x ${formatProductWithBrand(it)}`).join(', ') || 'Sin productos';
 
                       return (
                         <tr key={sale.id} style={{ borderBottom: '1px solid var(--color-border)' }}>
@@ -894,7 +895,10 @@ const Clientes = ({ kiosco }) => {
                                   {it.qty}x
                                 </td>
                                 <td style={{ padding: '6px', fontWeight: 500, color: '#1a1f36' }}>
-                                  {it.name}
+                                  <div>{it.name}</div>
+                                  {getDisplayBrand(it) && (
+                                    <div style={{ fontSize: '11px', color: 'var(--color-text-muted)', fontWeight: 400 }}>{getDisplayBrand(it)}</div>
+                                  )}
                                 </td>
                                 <td style={{ padding: '6px', textAlign: 'right', color: 'var(--color-text-muted)', width: '90px' }}>
                                   {formatCur(it.price || 0)}

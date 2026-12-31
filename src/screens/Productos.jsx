@@ -4,6 +4,15 @@ import { NICHES } from '../utils/mockData';
 import { getProductLimitForPlan, isProPlan } from '../utils/planLimits';
 import { isPetshopBusinessType, isLibreriaBusinessType } from '../utils/businessTypes';
 import { formatQuantityWithUnit, getPriceUnitFormHint, getUnitShortLabel, isDecimalStockUnit } from '../utils/unitFormat';
+import {
+  findDuplicateProductCode,
+  validateProductIdentity,
+  matchesProductSearch,
+  getDisplayBrand,
+  formatProductWithBrand,
+  formatBrandAndCode,
+  isSameProductId
+} from '../utils/productIdentity';
 
 const formatCur = (num) => `$ ${num.toLocaleString('es-AR')}`;
 
@@ -29,8 +38,12 @@ const ProductSearchDropdown = ({ value, onChange, products }) => {
     return hasValidComponent ? `${minServiceStock === Infinity ? 0 : minServiceStock} u` : 'N/A';
   };
 
-  const selectedProduct = products.find(p => p.id === value?.toString() || p.id === value);
-  const displayValue = open ? search : (selectedProduct ? `${selectedProduct.name} (${formatCur(selectedProduct.price || 0)})` : '');
+  const selectedProduct = products.find(p => isSameProductId(p.id, value));
+  const displayValue = open ? search : (selectedProduct ? `${formatProductWithBrand(selectedProduct)} (${formatCur(selectedProduct.price || 0)})` : '');
+
+  const filteredDropdownProducts = open && search.trim().length > 0
+    ? products.filter(p => !p.isCombo && matchesProductSearch(p, search, { mode: 'prefix' }))
+    : [];
 
   return (
     <div style={{ position: 'relative', flex: 1 }}>
@@ -39,7 +52,7 @@ const ProductSearchDropdown = ({ value, onChange, products }) => {
         <input 
            type="text" 
            className="input" 
-           placeholder="Buscar producto por nombre o código..." 
+           placeholder="Buscar producto por nombre, marca o código..."
            value={displayValue}
            onChange={e => { setSearch(e.target.value); setOpen(true); if(value) onChange(''); }}
            onFocus={() => { setOpen(true); setSearch(''); }}
@@ -50,7 +63,7 @@ const ProductSearchDropdown = ({ value, onChange, products }) => {
       </div>
       {open && search.trim().length > 0 && (
          <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 50, backgroundColor: '#fff', border: '1px solid var(--color-border)', borderRadius: '8px', maxHeight: '200px', overflowY: 'auto', boxShadow: '0 4px 12px rgba(0,0,0,0.1)', marginTop: '4px' }}>
-            {products.filter(p => !p.isCombo && (p.name.toLowerCase().startsWith(search.toLowerCase()) || (p.code && p.code.startsWith(search)))).slice(0, 20).map(p => (
+            {filteredDropdownProducts.slice(0, 20).map(p => (
                <div 
                  key={p.id} 
                  style={{ padding: '10px 12px', cursor: 'pointer', borderBottom: '1px solid #f1f3f5' }} 
@@ -59,10 +72,12 @@ const ProductSearchDropdown = ({ value, onChange, products }) => {
                  onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}
                >
                  <div style={{ fontWeight: 600, fontSize: '13px', color: '#1a1f36' }}>{p.name} ({formatCur(p.price || 0)})</div>
-                 <div style={{ color: 'var(--color-text-muted)', fontSize: '11px' }}>Cód: {p.code || p.sku} • Stock: {p.isService ? getServiceStock(p) : p.stock}</div>
+                 <div style={{ color: 'var(--color-text-muted)', fontSize: '11px' }}>
+                   {getDisplayBrand(p) ? `${getDisplayBrand(p)} · ` : ''}Cód: {p.code || p.sku} • Stock: {p.isService ? getServiceStock(p) : p.stock}
+                 </div>
                </div>
             ))}
-            {products.filter(p => !p.isCombo && (p.name.toLowerCase().startsWith(search.toLowerCase()) || (p.code && p.code.startsWith(search)))).length === 0 && (
+            {filteredDropdownProducts.length === 0 && (
                <div style={{ padding: '12px', textAlign: 'center', color: 'var(--color-text-muted)', fontSize: '13px' }}>
                  No se encontraron productos
                </div>
@@ -177,6 +192,7 @@ const Productos = ({ kiosco }) => {
   const [showCategoryModal, setShowCategoryModal] = useState(false);
   const [alertMessage, setAlertMessage] = useState('');
   const [showAlert, setShowAlert] = useState(false);
+  const [pendingDuplicateSave, setPendingDuplicateSave] = useState(null);
   const [showFilters, setShowFilters] = useState(false);
   const filtersRef = useRef(null);
   
@@ -651,22 +667,15 @@ const Productos = ({ kiosco }) => {
       return;
     }
     
-    const isDuplicate = products.some(p => 
-      (p.code === comboData.sku || p.sku === comboData.sku) && 
-      p.id !== editingId
-    );
-    if (isDuplicate) {
-      setAlertMessage("Ese código/SKU ya está en uso. Por favor ingresa uno nuevo para evitar repetidos.");
-      setShowAlert(true);
-      return;
-    }
-
-    const isDuplicateName = products.some(p => 
-      p.name?.trim().toLowerCase() === comboData.name.trim().toLowerCase() && 
-      p.id !== editingId
-    );
-    if (isDuplicateName) {
-      setAlertMessage("Ya existe un producto o combo con ese mismo nombre. Por favor elige otro para evitar duplicados.");
+    const originalCombo = editingId ? products.find(p => isSameProductId(p.id, editingId)) : null;
+    const comboValidation = validateProductIdentity(products, comboData, {
+      excludeId: editingId,
+      originalProduct: originalCombo,
+      isCombo: true
+    });
+    if (comboValidation.status === 'block') {
+      setPendingDuplicateSave(null);
+      setAlertMessage(comboValidation.message);
       setShowAlert(true);
       return;
     }
@@ -696,6 +705,7 @@ const Productos = ({ kiosco }) => {
   const [formData, setFormData] = useState({
     name: '',
     sku: '',
+    brand: '',
     description: '',
     category: '🍞 Alimentos',
     subcategory: 'Panificados',
@@ -825,43 +835,8 @@ const Productos = ({ kiosco }) => {
     }
   };
 
-  const handleSaveProduct = () => {
-    if (!formData.name || !formData.sku) return;
-
-    const productLimit = getProductLimitForPlan(kiosco.businessConfig?.plan);
-    if (!editingId && products.length >= productLimit) {
-      setAlertMessage(
-        isProPlan(kiosco.businessConfig?.plan)
-          ? `Has alcanzado el límite de ${productLimit} productos de tu Plan Pro.`
-          : `Has alcanzado el límite de ${productLimit} productos de tu Plan Básico. Por favor, mejora al Plan Pro para agregar más productos.`
-      );
-      setShowAlert(true);
-      return;
-    }
-    
-    const isDuplicate = products.some(p => 
-      (p.code === formData.sku || p.sku === formData.sku) && 
-      p.id !== editingId
-    );
-    
-    if (isDuplicate) {
-      setAlertMessage("Ese código/SKU ya está en uso por otro producto. Por favor genera o ingresa uno único.");
-      setShowAlert(true);
-      return;
-    }
-
-    const isDuplicateName = products.some(p => 
-      p.name?.trim().toLowerCase() === formData.name.trim().toLowerCase() && 
-      p.id?.toString() !== editingId?.toString()
-    );
-    
-    if (isDuplicateName) {
-      setAlertMessage("Ya existe un producto o combo con ese mismo nombre. Por favor elige otro para evitar duplicados.");
-      setShowAlert(true);
-      return;
-    }
-
-    const originalProduct = editingId ? products.find(p => p.id === editingId) : null;
+  const commitSaveProduct = () => {
+    const originalProduct = editingId ? products.find(p => isSameProductId(p.id, editingId)) : null;
     const isNewDate = originalProduct ? (formData.expirationDate !== (originalProduct.expirationDate || '')) : true;
 
     // Descartar filas vacías de insumos en servicios sin alterar componentes válidos
@@ -871,6 +846,7 @@ const Productos = ({ kiosco }) => {
 
     const productData = {
       ...formData,
+      brand: formData.brand || '',
       components: cleanComponents,
       price: parseFloat(formData.priceFinal) || 0,
       code: formData.sku,
@@ -887,8 +863,48 @@ const Productos = ({ kiosco }) => {
       saveProduct(productData);
     }
 
+    setPendingDuplicateSave(null);
     resetForm();
     setView('list');
+  };
+
+  const handleSaveProduct = () => {
+    if (!formData.name || !formData.sku) return;
+
+    const productLimit = getProductLimitForPlan(kiosco.businessConfig?.plan);
+    if (!editingId && products.length >= productLimit) {
+      setPendingDuplicateSave(null);
+      setAlertMessage(
+        isProPlan(kiosco.businessConfig?.plan)
+          ? `Has alcanzado el límite de ${productLimit} productos de tu Plan Pro.`
+          : `Has alcanzado el límite de ${productLimit} productos de tu Plan Básico. Por favor, mejora al Plan Pro para agregar más productos.`
+      );
+      setShowAlert(true);
+      return;
+    }
+
+    const originalProduct = editingId ? products.find(p => isSameProductId(p.id, editingId)) : null;
+    const validation = validateProductIdentity(products, formData, {
+      excludeId: editingId,
+      originalProduct,
+      isCombo: false
+    });
+
+    if (validation.status === 'block') {
+      setPendingDuplicateSave(null);
+      setAlertMessage(validation.message);
+      setShowAlert(true);
+      return;
+    }
+
+    if (validation.status === 'warn') {
+      setAlertMessage(validation.message);
+      setPendingDuplicateSave(() => commitSaveProduct);
+      setShowAlert(true);
+      return;
+    }
+
+    commitSaveProduct();
   };
 
   const resetComboForm = () => {
@@ -986,9 +1002,7 @@ const Productos = ({ kiosco }) => {
   };
 
   const filteredProducts = products.filter(p => {
-    const matchesSearch = p.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-                          (p.code && p.code.includes(searchTerm)) || 
-                          (p.sku && p.sku.includes(searchTerm));
+    const matchesSearch = matchesProductSearch(p, searchTerm, { mode: 'contains' });
     const matchesCategory = filterCategory === 'Todas' || p.category === filterCategory;
     const matchesSubcategory = filterSubcategory === 'Todas' || p.subcategory === filterSubcategory;
     const matchesStatus = filterStatus === 'Todos' || 
@@ -1012,22 +1026,48 @@ const Productos = ({ kiosco }) => {
 
   const renderAlertOverlay = () => {
     if (!showAlert) return null;
+    const closeAlert = () => {
+      setShowAlert(false);
+      setPendingDuplicateSave(null);
+    };
     return (
-      <div className="modal-overlay" onClick={() => setShowAlert(false)} style={{ zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <div className="modal-content" onClick={e => e.stopPropagation()} style={{ width: '400px', backgroundColor: '#fff', borderRadius: '16px', boxShadow: '0 10px 25px rgba(0,0,0,0.1)', padding: '24px', animation: 'scaleIn 0.2s ease-out' }}>
+      <div className="modal-overlay" onClick={closeAlert} style={{ zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div className="modal-content" onClick={e => e.stopPropagation()} style={{ width: '420px', maxWidth: '92vw', backgroundColor: '#fff', borderRadius: '16px', boxShadow: '0 10px 25px rgba(0,0,0,0.1)', padding: '24px', animation: 'scaleIn 0.2s ease-out' }}>
           <div style={{ textAlign: 'center', marginBottom: '24px' }}>
             <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '56px', height: '56px', borderRadius: '50%', backgroundColor: 'rgba(250, 187, 5, 0.1)', marginBottom: '16px' }}>
               <AlertTriangle size={28} color="#fabb05" />
             </div>
-            <h3 style={{ fontSize: '20px', fontWeight: 700, margin: '0 0 8px 0', color: '#1a1f36' }}>Atención</h3>
+            <h3 style={{ fontSize: '20px', fontWeight: 700, margin: '0 0 8px 0', color: '#1a1f36' }}>
+              {pendingDuplicateSave ? 'Posible producto duplicado' : 'Atención'}
+            </h3>
             <p style={{ color: 'var(--color-text-muted)', fontSize: '15px', lineHeight: '1.5', margin: 0 }}>
               {alertMessage}
             </p>
           </div>
           <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
-            <button className="btn btn-primary" style={{ padding: '12px 32px', borderRadius: '8px', fontWeight: 600 }} onClick={() => setShowAlert(false)}>
-              Entendido
-            </button>
+            {pendingDuplicateSave ? (
+              <>
+                <button className="btn btn-outline" style={{ flex: 1, padding: '12px 16px', borderRadius: '8px', fontWeight: 600 }} onClick={closeAlert}>
+                  Cancelar
+                </button>
+                <button
+                  className="btn btn-primary"
+                  style={{ flex: 1, padding: '12px 16px', borderRadius: '8px', fontWeight: 600 }}
+                  onClick={() => {
+                    const fn = pendingDuplicateSave;
+                    setShowAlert(false);
+                    setPendingDuplicateSave(null);
+                    fn();
+                  }}
+                >
+                  Guardar igualmente
+                </button>
+              </>
+            ) : (
+              <button className="btn btn-primary" style={{ padding: '12px 32px', borderRadius: '8px', fontWeight: 600 }} onClick={closeAlert}>
+                Entendido
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -1519,7 +1559,7 @@ const Productos = ({ kiosco }) => {
             </div>
             <h3 style={{ fontSize: '20px', fontWeight: 700, margin: '0 0 8px 0', color: '#1a1f36' }}>¿Eliminar producto?</h3>
             <p style={{ color: 'var(--color-text-muted)', fontSize: '15px', lineHeight: '1.5', margin: 0 }}>
-              Estás a punto de eliminar <strong>{productToDelete.name}</strong>. Esta acción no se puede deshacer.
+              Estás a punto de eliminar <strong>{formatProductWithBrand(productToDelete)}</strong>. Esta acción no se puede deshacer.
             </p>
           </div>
           <div style={{ display: 'flex', gap: '12px' }}>
@@ -1862,7 +1902,7 @@ const Productos = ({ kiosco }) => {
             <div>
               <label htmlFor="sku_input_prod" style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '6px', color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>CÓDIGO</label>
               <div style={{ display: 'flex', gap: '8px' }}>
-                <input id="sku_input_prod" type="text" className="input" placeholder="Ej: P001" value={formData.sku} onChange={e => handleInputChange('sku', e.target.value)} style={{ flex: 1, padding: '12px', borderRadius: '8px', borderColor: (formData.sku && products.some(p => (p.code === formData.sku || p.sku === formData.sku) && p.id !== editingId)) ? '#ea4335' : '' }}/>
+                <input id="sku_input_prod" type="text" className="input" placeholder="Ej: P001" value={formData.sku} onChange={e => handleInputChange('sku', e.target.value)} style={{ flex: 1, padding: '12px', borderRadius: '8px', borderColor: (formData.sku && findDuplicateProductCode(products, formData.sku, editingId)) ? '#ea4335' : '' }}/>
                 {!editingId && <button className="btn btn-outline" style={{ padding: '0 12px', borderRadius: '8px' }} onClick={generateSKU} type="button" title="Generar código aleatorio"><Shuffle size={16} /></button>}
               </div>
             </div>
@@ -2270,7 +2310,7 @@ const Productos = ({ kiosco }) => {
                   <td>
                     <div className="product-cell">
                       <span className="product-name" style={{ fontSize: '13px' }}>{p.name}</span>
-                      <span className="product-code" style={{ fontSize: '11px' }}>{p.code || p.sku}</span>
+                      <span className="product-code" style={{ fontSize: '11px' }}>{formatBrandAndCode(p)}</span>
                     </div>
                   </td>
                   <td>

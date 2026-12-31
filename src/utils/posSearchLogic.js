@@ -2,6 +2,12 @@
 // Preserva el agregado instantáneo para códigos de barras estándar (>= 8 caracteres sin prefijo ambiguo)
 // y evita disparos prematuros al escribir códigos internos cortos (ej. '10' cuando existe '105').
 
+import {
+  normalizeProductName,
+  matchesProductSearch,
+  isExactCodeMatch
+} from './productIdentity.js';
+
 export const BARCODE_AUTO_ADD_MIN_LENGTH = 8;
 
 /**
@@ -42,44 +48,58 @@ export function resolveBarcodeAutoAdd(rawValue, products = []) {
 }
 
 /**
+ * Indica si en la lista filtrada existen múltiples productos activos con el mismo nombre
+ * que el primer resultado, haciendo ambigua una confirmación por Enter sin selección explícita.
+ */
+export function hasAmbiguousHomonymInResults(filteredProducts = []) {
+  if (!Array.isArray(filteredProducts) || filteredProducts.length < 2) return false;
+  const firstName = normalizeProductName(filteredProducts[0]?.name);
+  if (!firstName) return false;
+  return filteredProducts.slice(1).some((p) => normalizeProductName(p?.name) === firstName);
+}
+
+/**
  * Resuelve qué producto agregar al presionar Enter en el buscador del POS.
  * Prioriza coincidencia exacta de código/SKU cuando el usuario no movió manualmente la selección
- * con las flechas, y preserva la navegación por dropdown para búsquedas por nombre.
+ * con las flechas, evita agregar silenciosamente una marca equivocada cuando hay homónimos sin
+ * selección explícita y preserva la navegación por dropdown para búsquedas por nombre o marca.
  */
-export function resolveSearchEnterProduct(rawValue, products = [], filteredProducts = [], selectedSearchIndex = 0) {
+export function resolveSearchEnterProduct(rawValue, products = [], filteredProducts = [], selectedSearchIndex = 0, options = {}) {
   const val = String(rawValue || '').trim();
   if (!val) return null;
 
-  // 1. Si no se movió la selección con flechas, priorizar coincidencia exacta de código/SKU
-  if (selectedSearchIndex === 0 && Array.isArray(products)) {
-    const exactCodeMatch = products.find(p => {
-      if (!p || !p.isActive) return false;
-      const code = p.code !== undefined && p.code !== null ? String(p.code).trim() : '';
-      const sku = p.sku !== undefined && p.sku !== null ? String(p.sku).trim() : '';
-      return code === val || sku === val;
-    });
+  const hasExplicitSelection = Boolean(options?.hasExplicitSelection) || selectedSearchIndex > 0;
+
+  // 1. Si no se movió la selección explícitamente, priorizar coincidencia exacta de código/SKU
+  if (!hasExplicitSelection && Array.isArray(products)) {
+    const exactCodeMatch = products.find((p) => p && p.isActive && isExactCodeMatch(p, val));
     if (exactCodeMatch) return exactCodeMatch;
   }
 
-  // 2. Si hay resultados visibles en el dropdown filtrado, usar la fila resaltada
+  // 2. Si hay resultados visibles en el dropdown filtrado
   if (Array.isArray(filteredProducts) && filteredProducts.length > 0) {
+    // Protección contra búsqueda textual ambigua: si hay varios productos con el mismo nombre
+    // y el usuario no eligió explícitamente con flechas ni clic, no agregar silenciosamente uno al azar.
+    if (!hasExplicitSelection && hasAmbiguousHomonymInResults(filteredProducts)) {
+      return null;
+    }
+
     const targetIndex = (selectedSearchIndex >= 0 && selectedSearchIndex < filteredProducts.length)
       ? selectedSearchIndex
       : 0;
     return filteredProducts[targetIndex];
   }
 
-  // 3. Fallback: coincidencia exacta o parcial sobre productos activos
+  // 3. Fallback: coincidencia exacta por código o única coincidencia por nombre/marca
   if (Array.isArray(products)) {
-    const lowerVal = val.toLowerCase();
-    return products.find(p =>
-      p && p.isActive && (
-        String(p.code || '').trim() === val ||
-        String(p.sku || '').trim() === val ||
-        String(p.name || '').toLowerCase() === lowerVal ||
-        String(p.name || '').toLowerCase().includes(lowerVal)
-      )
-    ) || null;
+    const exactCode = products.find((p) => p && p.isActive && isExactCodeMatch(p, val));
+    if (exactCode) return exactCode;
+
+    const matching = products.filter((p) => p && p.isActive && matchesProductSearch(p, val, { mode: 'contains' }));
+    if (matching.length === 1) return matching[0];
+    if (matching.length > 1 && !hasAmbiguousHomonymInResults(matching)) {
+      return matching[0];
+    }
   }
 
   return null;
